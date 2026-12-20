@@ -1237,7 +1237,26 @@
   }
 
   /* ============ Settings modal ============ */
-  function openSettings(){
+  let rowsRebuildTimer = null;
+  let lastRebuiltRows = null;
+
+  function applySettings(){
+    const st = document.documentElement.style;
+    st.setProperty('--app-font', '"' + SETTINGS.font + '","Helvetica Neue",Helvetica,sans-serif');
+    st.setProperty('--table-font', SETTINGS.tableFont + 'px');
+    st.setProperty('--row-height', SETTINGS.rowHeight + 'px');
+    ROWS = SETTINGS.rows;
+  }
+
+  // Reuse fillForm's redistribution: it re-collects the invoice, rebuilds
+  // pages at the current ROWS, refills rows in order and resyncs headers,
+  // numbering, totals and the draft — nothing is lost.
+  function rebuildRows(){
+    fillForm(collectInvoice());
+    lastRebuiltRows = ROWS;
+  }
+
+  function syncSettingsControls(){
     document.getElementById('setFont').value = SETTINGS.font;
     document.getElementById('setSize').value = SETTINGS.tableFont;
     document.getElementById('setSizeVal').textContent = SETTINGS.tableFont;
@@ -1245,6 +1264,10 @@
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
     document.getElementById('setHeight').value = SETTINGS.rowHeight;
     document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+  }
+
+  function openSettings(){
+    syncSettingsControls();
     document.getElementById('settingsModal').classList.add('open');
   }
   function closeSettings(){
@@ -1252,6 +1275,40 @@
   }
   document.getElementById('setFont').innerHTML =
     FONT_OPTIONS.map(f => '<option value="' + f + '">' + f + '</option>').join('');
+
+  function bindSettingsInput(id, key, transform){
+    document.getElementById(id).addEventListener('input', e => {
+      SETTINGS[key] = transform(e.target.value);
+      const lbl = document.getElementById(id + 'Val');
+      if(lbl) lbl.textContent = SETTINGS[key];
+      applySettings();
+      saveSettings();
+    });
+  }
+  bindSettingsInput('setFont', 'font', v => FONT_OPTIONS.includes(v) ? v : SETTINGS_DEFAULTS.font);
+  bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
+  bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
+
+  document.getElementById('setRows').addEventListener('input', e => {
+    SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
+    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
+    applySettings();
+    saveSettings();
+    if(SETTINGS.rows === lastRebuiltRows) return;
+    clearTimeout(rowsRebuildTimer);
+    rowsRebuildTimer = setTimeout(() => {
+      if(SETTINGS.rows === lastRebuiltRows) return;
+      rebuildRows();
+    }, 250);
+  });
+
+  document.getElementById('resetSettings').addEventListener('click', () => {
+    SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+    syncSettingsControls();
+    applySettings();
+    saveSettings();
+    if(SETTINGS.rows !== lastRebuiltRows) rebuildRows();
+  });
   function setSort(field){
     if(sortField === field) sortDir = -sortDir;
     else { sortField = field; sortDir = 1; }
@@ -2160,6 +2217,8 @@
   }
   (async function(){
     loadSettings();
+    applySettings();
+    lastRebuiltRows = ROWS;
     fillProjSel();
     if(OFFLINE_MODE){
       startApp(true);
