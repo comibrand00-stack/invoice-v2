@@ -55,5 +55,46 @@ test('print CSS resets zoom on #pages', () => {
   const printIdx = css.indexOf('@media print');
   assert.ok(printIdx >= 0, '@media print block exists');
   const printBlock = css.slice(printIdx);
-  assert.match(printBlock, /#pages\{\s*zoom:1;?\s*\}/, 'print block resets #pages zoom to 1');
+  assert.match(printBlock, /#pages\{\s*zoom:1\s*!important;?\s*\}/, 'print block force-resets #pages zoom to 1 over inline style');
+});
+
+test('zoom controls exist with exact ids and percent label format', () => {
+  const dom = boot();
+  const d = dom.window.document;
+  assert.ok(d.getElementById('zoomOut'), '#zoomOut exists');
+  assert.ok(d.getElementById('zoomIn'), '#zoomIn exists');
+  const val = d.getElementById('zoomVal');
+  assert.ok(val, '#zoomVal exists');
+  assert.match(val.textContent, /^\d+%$/);
+});
+
+test('clicking + and - moves ZOOM by 10 and respects bounds 70/150', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  assert.strictEqual(w.eval('ZOOM'), 100);
+  d.getElementById('zoomIn').click();
+  assert.strictEqual(w.eval('ZOOM'), 110);
+  assert.strictEqual(d.getElementById('pages').style.zoom, '1.1');
+  assert.strictEqual(d.getElementById('zoomVal').textContent, '110%');
+  d.getElementById('zoomOut').click();
+  assert.strictEqual(w.eval('ZOOM'), 100);
+  // bounds
+  w.eval('ZOOM = 150; applyZoom(); renderZoom()');
+  assert.strictEqual(d.getElementById('zoomIn').disabled, true, 'disabled at max');
+  assert.strictEqual(d.getElementById('zoomOut').disabled, false);
+  d.getElementById('zoomOut').click();
+  assert.strictEqual(w.eval('ZOOM'), 140);
+  w.eval('ZOOM = 70; applyZoom(); renderZoom()');
+  assert.strictEqual(d.getElementById('zoomOut').disabled, true, 'disabled at min');
+  assert.strictEqual(d.getElementById('zoomIn').disabled, false);
+});
+
+test('zoom persists to localStorage and re-applies on reload', () => {
+  const dom = boot();
+  dom.window.document.getElementById('zoomIn').click();
+  dom.window.document.getElementById('zoomIn').click();
+  assert.strictEqual(dom.window.localStorage.getItem('invoice_zoom_v1'), '120');
+  const dom2 = boot('120');
+  assert.strictEqual(dom2.window.document.getElementById('pages').style.zoom, '1.2');
+  assert.strictEqual(dom2.window.document.getElementById('zoomVal').textContent, '120%');
 });

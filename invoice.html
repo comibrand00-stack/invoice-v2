@@ -80,6 +80,45 @@
   .fab:hover{ background:#0b5ed7; transform:translateY(-2px); }
   .fab svg{ width:26px; height:26px; display:block; }
 
+  #zoomCtl{
+    position:fixed;
+    left:20px;
+    bottom:84px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    z-index:30;
+  }
+  #zoomCtl button{
+    width:40px;
+    height:40px;
+    padding:0;
+    border:0;
+    border-radius:50%;
+    background:#0d6efd;
+    color:#fff;
+    font-size:22px;
+    line-height:1;
+    cursor:pointer;
+    box-shadow:0 6px 16px rgba(13,110,253,.4);
+    transition:background .15s;
+  }
+  #zoomCtl button:hover{ background:#0b5ed7; }
+  #zoomCtl button:disabled{ background:#9db8e8; cursor:default; box-shadow:none; }
+  #zoomVal{
+    background:#fff;
+    border:1px solid #ccc;
+    border-radius:12px;
+    padding:3px 8px;
+    font-size:13px;
+    font-weight:bold;
+    color:#333;
+    min-width:52px;
+    text-align:center;
+    direction:ltr;
+    box-shadow:0 2px 6px rgba(0,0,0,.15);
+  }
+
   .sheet{
     position:relative;
     width:210mm;
@@ -397,7 +436,7 @@
   @page{ size:A4; margin:0.15in 0.15in 0.15in 0.15in; }
   @media print{
     html,body{ background:#fff; }
-    .toolbar,.modal,.suggest,.page-del,.fab{ display:none !important; }
+    .toolbar,.modal,.suggest,.page-del,.fab,#zoomCtl{ display:none !important; }
     body.printing #pages{ display:none !important; }
     body.printing #printArea{ display:block !important; }
     .sheet{
@@ -413,7 +452,7 @@
       page-break-after:auto;
       break-after:auto;
     }
-    #pages{ zoom:1; }
+    #pages{ zoom:1 !important; }
   }
   .login{ position:fixed; inset:0; background:#eef1f5; display:none; align-items:center; justify-content:center; z-index:1000; }
   .login.open{ display:flex; }
@@ -499,6 +538,12 @@
 <button class="fab" title="إضافة صفحة" aria-label="إضافة صفحة" onclick="addPage()">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
 </button>
+
+<div id="zoomCtl">
+  <button id="zoomOut" title="تصغير" aria-label="تصغير" onclick="zoomBy(-10)">−</button>
+  <span id="zoomVal">100%</span>
+  <button id="zoomIn" title="تكبير" aria-label="تكبير" onclick="zoomBy(10)">+</button>
+</div>
 
 <div id="pages"></div>
 
@@ -738,6 +783,22 @@
   function applyZoom(){
     const el = document.getElementById('pages');
     if(el) el.style.zoom = String(ZOOM / 100);
+  }
+  function renderZoom(){
+    const val = document.getElementById('zoomVal');
+    if(val) val.textContent = ZOOM + '%';
+    const out = document.getElementById('zoomOut');
+    const inn = document.getElementById('zoomIn');
+    if(out) out.disabled = ZOOM <= 70;
+    if(inn) inn.disabled = ZOOM >= 150;
+  }
+  function zoomBy(delta){
+    const z = clampZoom(ZOOM + delta);
+    if(z === ZOOM) return;
+    ZOOM = z;
+    applyZoom();
+    saveZoom();
+    renderZoom();
   }
   const ITEMS_KEY = 'invoice_items_v1';
   const HISTORY_KEY = 'invoice_history_v1';
@@ -2237,6 +2298,7 @@
     lastRebuiltRows = ROWS;
     loadZoom();
     applyZoom();
+    renderZoom();
     fillProjSel();
     if(OFFLINE_MODE){
       startApp(true);
