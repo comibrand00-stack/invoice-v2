@@ -345,6 +345,30 @@
   }
   .btn.icon svg{ width:15px; height:15px; display:block; }
   .empty-msg{ text-align:center; color:#888; padding:16px; }
+  .set-group{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .set-group label{ font-weight:bold; min-width:150px; }
+  .set-group select{
+    flex:1;
+    padding:7px 10px;
+    border:1px solid #ccc;
+    border-radius:6px;
+    font-family:inherit;
+    font-size:15px;
+    background:#fff;
+  }
+  .set-group input[type=range]{ flex:1; accent-color:#0d6efd; }
+  .set-group span{
+    min-width:44px;
+    text-align:center;
+    font-weight:bold;
+    color:#0d6efd;
+    direction:ltr;
+  }
   .history-summary{
     display:flex;
     justify-content:space-between;
@@ -462,6 +486,9 @@
   <div class="tb-end">
     <button class="ghost danger" title="خروج" aria-label="خروج" onclick="doLogout()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </button>
+    <button title="الإعدادات" aria-label="الإعدادات" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </div>
 </div>
@@ -634,6 +661,40 @@
     <div class="modal-actions">
       <button class="btn" onclick="printItemStatement()">طباعة الكشف</button>
       <button class="btn gray" onclick="closeItemStatement()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-box" style="width:min(480px,92vw)">
+    <div class="modal-head">
+      <span>الإعدادات</span>
+      <button class="x" onclick="closeSettings()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="set-group">
+        <label for="setFont">الخط</label>
+        <select id="setFont"></select>
+      </div>
+      <div class="set-group">
+        <label for="setSize">حجم خط الجدول</label>
+        <input type="range" id="setSize" min="12" max="20" step="0.5">
+        <span id="setSizeVal">-</span>
+      </div>
+      <div class="set-group">
+        <label for="setRows">عدد الصفوف في الصفحة</label>
+        <input type="range" id="setRows" min="15" max="50" step="1">
+        <span id="setRowsVal">-</span>
+      </div>
+      <div class="set-group">
+        <label for="setHeight">ارتفاع الصف</label>
+        <input type="range" id="setHeight" min="20" max="40" step="1">
+        <span id="setHeightVal">-</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn gray" onclick="closeSettings()">إغلاق</button>
+      <button class="btn red" id="resetSettings">استعادة الافتراضية</button>
     </div>
   </div>
 </div>
@@ -1174,6 +1235,23 @@
   function closeItems(){
     document.getElementById('itemsModal').classList.remove('open');
   }
+
+  /* ============ Settings modal ============ */
+  function openSettings(){
+    document.getElementById('setFont').value = SETTINGS.font;
+    document.getElementById('setSize').value = SETTINGS.tableFont;
+    document.getElementById('setSizeVal').textContent = SETTINGS.tableFont;
+    document.getElementById('setRows').value = SETTINGS.rows;
+    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
+    document.getElementById('setHeight').value = SETTINGS.rowHeight;
+    document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+  function closeSettings(){
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+  document.getElementById('setFont').innerHTML =
+    FONT_OPTIONS.map(f => '<option value="' + f + '">' + f + '</option>').join('');
   function setSort(field){
     if(sortField === field) sortDir = -sortDir;
     else { sortField = field; sortDir = 1; }
