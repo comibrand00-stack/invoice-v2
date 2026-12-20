@@ -413,6 +413,7 @@
       page-break-after:auto;
       break-after:auto;
     }
+    #pages{ zoom:1; }
   }
   .login{ position:fixed; inset:0; background:#eef1f5; display:none; align-items:center; justify-content:center; z-index:1000; }
   .login.open{ display:flex; }
@@ -725,6 +726,19 @@
     ROWS = SETTINGS.rows;
   }
   function saveSettings(){ writeLS(SETTINGS_KEY, SETTINGS); }
+  const ZOOM_KEY = 'invoice_zoom_v1';
+  let ZOOM = 100;
+  function clampZoom(v){
+    const n = parseFloat(v);
+    if(!isFinite(n)) return 100;
+    return Math.min(150, Math.max(70, Math.round(n / 10) * 10));
+  }
+  function loadZoom(){ ZOOM = clampZoom(readLS(ZOOM_KEY, 100)); }
+  function saveZoom(){ writeLS(ZOOM_KEY, ZOOM); }
+  function applyZoom(){
+    const el = document.getElementById('pages');
+    if(el) el.style.zoom = String(ZOOM / 100);
+  }
   const ITEMS_KEY = 'invoice_items_v1';
   const HISTORY_KEY = 'invoice_history_v1';
   const CUSTOMERS_KEY = 'invoice_customers_v1';
@@ -2221,6 +2235,8 @@
     loadSettings();
     applySettings();
     lastRebuiltRows = ROWS;
+    loadZoom();
+    applyZoom();
     fillProjSel();
     if(OFFLINE_MODE){
       startApp(true);
