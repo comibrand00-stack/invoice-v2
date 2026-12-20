@@ -642,7 +642,26 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const ROWS = 34;
+  const SETTINGS_KEY = 'invoice_settings_v1';
+  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 };
+  const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
+  let SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+  let ROWS = SETTINGS_DEFAULTS.rows;
+  function clampNum(v, min, max, dflt){
+    const n = parseFloat(v);
+    return isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
+  }
+  function loadSettings(){
+    const s = readLS(SETTINGS_KEY, {});
+    SETTINGS = {
+      font: FONT_OPTIONS.includes(s.font) ? s.font : SETTINGS_DEFAULTS.font,
+      tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
+      rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
+      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight))
+    };
+    ROWS = SETTINGS.rows;
+  }
+  function saveSettings(){ writeLS(SETTINGS_KEY, SETTINGS); }
   const ITEMS_KEY = 'invoice_items_v1';
   const HISTORY_KEY = 'invoice_history_v1';
   const CUSTOMERS_KEY = 'invoice_customers_v1';
@@ -2062,6 +2081,7 @@
     location.reload();
   }
   (async function(){
+    loadSettings();
     fillProjSel();
     if(OFFLINE_MODE){
       startApp(true);
