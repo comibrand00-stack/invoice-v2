@@ -69,7 +69,7 @@ test('font/size/height inputs apply live and persist without rebuild', async () 
   assert.strictEqual(w.document.getElementById('setSizeVal').textContent, '18');
   assert.strictEqual(w.document.getElementById('setHeightVal').textContent, '35');
   const saved = JSON.parse(w.localStorage.getItem('invoice_settings_v1'));
-  assert.deepStrictEqual(saved, { font:'Georgia', tableFont:18, rows:34, rowHeight:35 });
+  assert.deepStrictEqual(saved, { font:'Georgia', tableFont:18, rows:34, rowHeight:35, units:[] });
   await wait(350);
   assert.strictEqual(w.__rebuilds, 0, 'font/size/height must not trigger rebuild');
 });
@@ -136,14 +136,14 @@ test('reset button restores defaults everywhere and rebuilds', async () => {
   await wait(400);
   assert.deepStrictEqual(
     JSON.parse(w.eval('JSON.stringify(SETTINGS)')),
-    { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 }
+    { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] }
   );
   const st = w.document.documentElement.style;
   assert.ok(st.getPropertyValue('--app-font').includes('Arial'));
   assert.strictEqual(st.getPropertyValue('--table-font'), '14.5px');
   assert.strictEqual(st.getPropertyValue('--row-height'), '25px');
   const saved = JSON.parse(w.localStorage.getItem('invoice_settings_v1'));
-  assert.deepStrictEqual(saved, { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 });
+  assert.deepStrictEqual(saved, { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] });
   assert.strictEqual(w.document.getElementById('setFont').value, 'Arial');
   assert.strictEqual(w.document.getElementById('setSizeVal').textContent, '14.5');
   assert.strictEqual(w.__rebuilds, 2, 'rows change + reset each rebuild once');

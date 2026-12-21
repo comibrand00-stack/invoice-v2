@@ -327,16 +327,6 @@
   }
   .item-form input[type=text]{ margin-bottom:0; }
   .item-form .btn{ height:36px; white-space:nowrap; }
-  .unit-row{
-    display:grid;
-    grid-template-columns:1fr 1fr auto;
-    gap:8px;
-    align-items:center;
-    margin-bottom:6px;
-  }
-  .unit-row input[type=text]{ margin-bottom:0; }
-  .u-chip{ display:inline-block; background:#eef4ff; border:1px solid #cfe0ff; color:#0d6efd;
-    border-radius:10px; padding:1px 8px; margin:2px 3px; font-size:13px; white-space:nowrap; }
   .sortable{ cursor:pointer; user-select:none; white-space:nowrap; }
   .sortable:hover{ background:#e7f0ff; }
   .arrow{ color:#0d6efd; font-size:12px; }
@@ -392,6 +382,8 @@
     margin-bottom:16px;
   }
   .set-group label{ grid-column:1 / -1; font-weight:bold; }
+  .unit-chip{ display:inline-flex; align-items:center; gap:4px; background:#eef1f5; border-radius:14px; padding:3px 10px; font-size:13px; }
+  .unit-chip button{ border:0; background:none; color:#c00; cursor:pointer; font-size:15px; line-height:1; padding:0; }
   .set-group select{
     grid-column:1 / -1;
     width:100%;
@@ -496,7 +488,7 @@
     </svg>
     <h1>برنامج الفاتورة</h1>
     <p>سجّل الدخول للمتابعة</p>
-    <div class="ver">الإصدار: <span id="ver">x20261221b</span></div>
+    <div class="ver">الإصدار: <span id="ver">x20261221c</span></div>
     <select id="projSel" onchange="onProjChange()"></select>
     <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
     <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
@@ -566,14 +558,11 @@
         <button class="btn" id="saveBtn" onclick="submitItemForm()">إضافة</button>
         <button class="btn gray" id="cancelBtn" onclick="cancelEdit()" style="display:none">إلغاء</button>
       </div>
-      <div id="unitRows"></div>
-      <button class="btn gray" type="button" onclick="addUnitRow()" style="margin-bottom:12px">+ إضافة وحدة</button>
-      <input type="text" id="itemsSearch" placeholder="بحث باسم الصنف أو الوحدة..." oninput="renderItems()">
+      <input type="text" id="itemsSearch" placeholder="بحث باسم الصنف..." oninput="renderItems()">
       <table>
         <thead>
           <tr>
             <th class="sortable" onclick="setSort('name')">اسم الصنف <span class="arrow" id="s-name"></span></th>
-            <th>الوحدات والأسعار</th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -744,6 +733,14 @@
         <input type="range" id="setHeight" min="20" max="40" step="1">
         <span id="setHeightVal">-</span>
       </div>
+      <div class="set-group">
+        <label for="unitsInput">الوحدات</label>
+        <div style="display:flex;gap:6px;grid-column:1 / -1">
+          <input type="text" id="unitsInput" placeholder="اسم الوحدة" style="flex:1">
+          <button class="btn" type="button" id="unitsAdd">إضافة</button>
+        </div>
+        <div id="unitsChips" style="grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn gray" onclick="closeSettings()">إغلاق</button>
@@ -757,7 +754,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   const SETTINGS_KEY = 'invoice_settings_v1';
-  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 };
+  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
   const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
   let SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
   let ROWS = SETTINGS_DEFAULTS.rows;
@@ -765,13 +762,22 @@
     const n = parseFloat(v);
     return isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
   }
+  function normalizeUnits(list){
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(u => {
+      const s = String(u == null ? '' : u).trim();
+      if(s && !out.includes(s) && out.length < 100) out.push(s);
+    });
+    return out;
+  }
   function normalizeSettings(s){
     s = s || {};
     return {
       font: FONT_OPTIONS.includes(s.font) ? s.font : SETTINGS_DEFAULTS.font,
       tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
       rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
-      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight))
+      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight)),
+      units: normalizeUnits(s.units)
     };
   }
   function loadSettings(){
@@ -800,7 +806,7 @@
   function buildDisplayPrefs(){
     return {
       font: SETTINGS.font, tableFont: SETTINGS.tableFont, rows: SETTINGS.rows,
-      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, localAt: Date.now()
+      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, units: SETTINGS.units.slice(), localAt: Date.now()
     };
   }
   function pushDisplayPrefs(){
@@ -1348,9 +1354,7 @@
     rowDelete('customers', 'name', name);
   }
   function distinctUnits(){
-    const set = new Set();
-    loadItems().forEach(it => (it.units || []).forEach(u => { if(u.unit) set.add(u.unit); }));
-    return [...set];
+    return (SETTINGS.units || []).slice();
   }
 
   /* ============ Items modal ============ */
@@ -1398,10 +1402,12 @@
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
     document.getElementById('setHeight').value = SETTINGS.rowHeight;
     document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+    renderUnitChips();
   }
 
   function openSettings(){
     syncSettingsControls();
+    renderUnitChips();
     document.getElementById('settingsModal').classList.add('open');
   }
   function closeSettings(){
@@ -1423,6 +1429,38 @@
   bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
   bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
 
+  function renderUnitChips(){
+    const c = document.getElementById('unitsChips');
+    if(!c) return;
+    c.innerHTML = SETTINGS.units.map(u =>
+      '<span class="unit-chip">' + esc(u) +
+        '<button type="button" data-unit="' + esc(u) + '" title="حذف">×</button></span>'
+    ).join('');
+  }
+  function addSettingUnit(){
+    const input = document.getElementById('unitsInput');
+    const name = (input.value || '').trim();
+    if(!name || SETTINGS.units.includes(name)){ input.value = ''; return false; }
+    SETTINGS.units = SETTINGS.units.concat([name]).slice(0, 100);
+    input.value = '';
+    saveSettings();
+    renderUnitChips();
+    return true;
+  }
+  function removeSettingUnit(name){
+    SETTINGS.units = SETTINGS.units.filter(u => u !== name);
+    saveSettings();
+    renderUnitChips();
+  }
+  document.getElementById('unitsAdd').addEventListener('click', addSettingUnit);
+  document.getElementById('unitsInput').addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); addSettingUnit(); }
+  });
+  document.getElementById('unitsChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-unit]');
+    if(b) removeSettingUnit(b.dataset.unit);
+  });
+
   document.getElementById('setRows').addEventListener('input', e => {
     SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
@@ -1437,8 +1475,9 @@
   });
 
   document.getElementById('resetSettings').addEventListener('click', () => {
-    SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+    SETTINGS = normalizeSettings(SETTINGS_DEFAULTS);
     syncSettingsControls();
+    renderUnitChips();
     applySettings();
     saveSettings();
     if(SETTINGS.rows !== lastRebuiltRows) rebuildRows();
@@ -1448,25 +1487,15 @@
     else { sortField = field; sortDir = 1; }
     renderItems();
   }
-  function unitsText(it){
-    const us = (it.units || []).filter(u => u.unit || u.price);
-    if(!us.length) return '<span style="color:#999">-</span>';
-    return us.map(u =>
-      '<span class="u-chip">' + esc(u.unit || '-') + (u.price !== '' && u.price != null ? ' : ' + esc(u.price) : '') + '</span>'
-    ).join('');
-  }
   function renderItems(){
     const q = (document.getElementById('itemsSearch').value || '').trim();
-    modalList = loadItems().filter(it =>
-      !q || it.name.includes(q) || (it.units || []).some(u => (u.unit || '').includes(q))
-    );
+    modalList = loadItems().filter(it => !q || it.name.includes(q));
     modalList.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar') * sortDir);
     document.getElementById('s-name').textContent = sortDir > 0 ? '▲' : '▼';
     const body = document.getElementById('itemsListBody');
     body.innerHTML = modalList.map((it, i) =>
       '<tr>' +
         '<td style="text-align:right;font-weight:bold">' + esc(it.name) + '</td>' +
-        '<td style="text-align:center">' + unitsText(it) + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
           '<button class="btn icon" title="إضافة للفاتورة" data-act="add" data-i="' + i + '">' + ICON.add + '</button> ' +
           '<button class="btn icon gray" title="تعديل" data-act="edit" data-i="' + i + '">' + ICON.edit + '</button> ' +
@@ -1480,59 +1509,20 @@
   function itemFormNext(el, e){
     if(e.key !== 'Enter') return;
     e.preventDefault();
-    if(el.id === 'fName'){
-      let first = document.querySelector('#unitRows .unit-row .uUnit');
-      if(!first){ addUnitRow(); first = document.querySelector('#unitRows .unit-row .uUnit'); }
-      if(first) first.focus();
-      return;
-    }
-    if(el.classList.contains('uUnit')){
-      const row = el.closest('.unit-row');
-      const price = row && row.querySelector('.uPrice');
-      if(price) price.focus();
-      return;
-    }
-    if(el.classList.contains('uPrice')){
-      const row = el.closest('.unit-row');
-      const rows = [...document.querySelectorAll('#unitRows .unit-row')];
-      const idx = rows.indexOf(row);
-      if(idx > -1 && idx < rows.length - 1){
-        const nxt = rows[idx + 1].querySelector('.uUnit');
-        if(nxt) nxt.focus();
-      } else {
-        submitItemForm();
-      }
-    }
-  }
-  function addUnitRow(unit, price){
-    const c = document.getElementById('unitRows');
-    const div = document.createElement('div');
-    div.className = 'unit-row';
-    div.innerHTML =
-      '<input type="text" class="uUnit" placeholder="الوحدة" value="' + esc(unit || '') + '" onkeydown="itemFormNext(this,event)">' +
-      '<input type="text" class="uPrice num" placeholder="السعر" value="' + esc(price == null ? '' : String(price)) + '" onkeydown="itemFormNext(this,event)">' +
-      '<button class="btn icon red" type="button" title="حذف الوحدة">' + ICON.del + '</button>';
-    div.querySelector('button').addEventListener('click', () => div.remove());
-    c.appendChild(div);
+    submitItemForm();
   }
   function submitItemForm(){
     const name = document.getElementById('fName').value.trim();
     if(!name){ alert('الرجاء إدخال اسم الصنف'); document.getElementById('fName').focus(); return; }
-    const units = [...document.querySelectorAll('#unitRows .unit-row')].map(r => ({
-      unit: r.querySelector('.uUnit').value.trim(),
-      price: r.querySelector('.uPrice').value.trim()
-    })).filter(u => u.unit);
-    const rec = { name:name, units:units };
+    // Units are managed from Settings now; keep any units already stored for this item.
+    const existing = loadItems().find(it => it.name === (editingName !== null ? editingName : name));
+    const rec = { name:name, units: existing ? (existing.units || []) : [] };
     if(editingName !== null && editingName !== name) rowDelete('items', 'name', editingName);
     const list = loadItems().filter(it => it.name !== name && it.name !== editingName);
-    if(units.length || editingName !== null){
-      list.push(rec);
-      itemsCache = list;
-      writeLS(ITEMS_KEY, list);
-      rowUpsert('items', rec);
-    } else {
-      // do not save item without unit+price in catalog
-    }
+    list.push(rec);
+    itemsCache = list;
+    writeLS(ITEMS_KEY, list);
+    rowUpsert('items', rec);
     cancelEdit();
     renderItems();
     document.getElementById('fName').focus();
@@ -1542,10 +1532,6 @@
     if(!it) return;
     editingName = name;
     document.getElementById('fName').value = it.name;
-    const c = document.getElementById('unitRows');
-    c.innerHTML = '';
-    const us = (it.units && it.units.length) ? it.units : [{ unit:'', price:'' }];
-    us.forEach(u => addUnitRow(u.unit, u.price));
     document.getElementById('saveBtn').textContent = 'حفظ التعديل';
     document.getElementById('cancelBtn').style.display = 'inline-block';
     document.getElementById('fName').focus();
@@ -1553,9 +1539,6 @@
   function cancelEdit(){
     editingName = null;
     document.getElementById('fName').value = '';
-    const c = document.getElementById('unitRows');
-    c.innerHTML = '';
-    addUnitRow();
     document.getElementById('saveBtn').textContent = 'إضافة';
     document.getElementById('cancelBtn').style.display = 'none';
   }
@@ -1566,10 +1549,7 @@
       tr = findEmptyRow();
     }
     if(!tr) return;
-    const u = (it.units || [])[0] || {};
     tr.cells[4].textContent = it.name;
-    tr.cells[3].textContent = u.unit || '';
-    tr.cells[1].textContent = (u.price == null ? '' : u.price);
     recalcAll();
     scheduleDraft();
     scheduleAutoSave();
@@ -1756,9 +1736,7 @@
                 '<td>' +
                   (catalogNames.has(it.name)
                     ? '<button class="btn icon gray" disabled title="موجود" data-act="hadd" data-i="' + i + '" data-j="' + j + '">✓</button>'
-                    : !it.unit
-                      ? '<button class="btn icon gray" disabled title="بلا وحدة" data-act="hadd" data-i="' + i + '" data-j="' + j + '">بلا وحدة</button>'
-                      : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
+                    : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
                 '</td>' +
               '</tr>'
             ).join('') +
@@ -1818,13 +1796,13 @@
 
   function historyAddItem(i, j, btn){
     const line = (histList[i] || {}).items ? histList[i].items[j] : null;
-    if(!line || !line.name || !line.unit) return;
+    if(!line || !line.name) return;
     const list = loadItems();
     if(list.some(x => x.name === line.name)){      // option أ: never modify existing
       if(btn){ btn.disabled = true; btn.textContent = '✓'; btn.title = 'موجود'; btn.classList.add('gray'); }
       return;
     }
-    const rec = { name: line.name, units: [{ unit: line.unit, price: String(line.price == null ? '' : line.price) }] };
+    const rec = { name: line.name, units: [] };
     itemsCache = list.concat([rec]);
     writeLS(ITEMS_KEY, itemsCache);
     rowUpsert('items', rec);
@@ -2096,13 +2074,7 @@
     return (el.tagName === 'INPUT' ? el.value : el.textContent).trim();
   }
   function unitSuggestPool(el){
-    const tr = el.closest('tr');
-    const name = tr.cells[4].textContent.trim();
-    const saved = loadItems().find(x => x.name === name);
-    const pool = (saved && saved.units && saved.units.length)
-      ? saved.units.map(u => u.unit).filter(Boolean)
-      : distinctUnits();
-    return [...new Set(pool)];
+    return [...new Set(distinctUnits())];
   }
   function applyUnitSuggest(el, sug){
     const tr = el.closest('tr');
@@ -2124,7 +2096,7 @@
       const items = loadItems()
         .filter(it => !q || it.name.includes(q))
         .slice(0, 10)
-        .map(it => ({ label:it.name, meta:(it.units || []).map(u => u.unit).filter(Boolean).join(' ، ') }));
+        .map(it => ({ label:it.name }));
       renderSuggest(el, items, sug => {
         const tr = el.closest('tr');
         tr.cells[4].textContent = sug.label;

@@ -140,7 +140,7 @@ test('+ adds new item via catalog save path', () => {
   const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
   assert.strictEqual(saved.length, 1);
   assert.strictEqual(saved[0].name, 'قطعة برادة');
-  assert.deepStrictEqual(saved[0].units, [{ unit:'كغ', price:'5' }]); // qty dropped
+  assert.deepStrictEqual(saved[0].units, []); // name only: units live in settings now
   const loaded = w.eval('loadItems()');
   assert.strictEqual(loaded.length, 1);
   const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
@@ -163,16 +163,17 @@ test('existing catalog name renders disabled ✓ and catalog unchanged after cli
   assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('loadItems()'))), before, 'catalog untouched');
 });
 
-test('empty unit renders disabled "بلا وحدة" and nothing saved', () => {
+test('line with empty unit still adds the name', () => {
   const dom = boot();
   const w = dom.window, d = w.document;
   seed(dom, [{ id:'inv_4', no:'1028', date:'22-12-2026', customer:'x', savedAt: 1766500000000,
     items:[{ name:'صنف بلا وحدة', unit:'', qty:'1', price:'3' }] }], []);
   d.querySelector('button[data-act="expand"][data-i="0"]').click();
   const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
-  assert.strictEqual(btn.disabled, true);
-  assert.strictEqual(btn.textContent.trim(), 'بلا وحدة');
-  assert.strictEqual(w.localStorage.getItem('invoice_items_v1'), null);
+  assert.strictEqual(btn.disabled, false);
+  btn.click();
+  const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
+  assert.deepStrictEqual(saved, [{ name:'صنف بلا وحدة', units:[] }]);
 });
 
 test('stale + on another open row flips to ✓ in place and does not duplicate', () => {
