@@ -6,10 +6,10 @@ const path = require('node:path');
 const INV = path.join(__dirname, '..', 'invoice.html');
 const IDX = path.join(__dirname, '..', 'index.html');
 
-test('cache-buster and version span both read x20261221b', () => {
+test('cache-buster and version span both read x20261221c', () => {
   const idx = fs.readFileSync(IDX, 'utf8');
-  assert.match(idx, /url=invoice\.html\?v=20261221b/);
-  assert.match(idx, /href="invoice\.html\?v=20261221b"/);
+  assert.match(idx, /url=invoice\.html\?v=20261221c/);
+  assert.match(idx, /href="invoice\.html\?v=20261221c"/);
   const inv = fs.readFileSync(INV, 'utf8');
-  assert.match(inv, /<span id="ver">x20261221b<\/span>/);
+  assert.match(inv, /<span id="ver">x20261221c<\/span>/);
 });
