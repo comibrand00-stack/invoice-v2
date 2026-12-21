@@ -746,6 +746,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn gray" onclick="closeSettings()">إغلاق</button>
+      <button class="btn gray" id="exportBackup" onclick="exportBackup()">تصدير نسخة احتياطية</button>
       <button class="btn red" id="resetSettings">استعادة الافتراضية</button>
     </div>
   </div>
@@ -1441,6 +1442,34 @@
     const b = e.target.closest('button[data-unit]');
     if(b) removeSettingUnit(b.dataset.unit);
   });
+
+  // One JSON file with every locally stored data key (export only).
+  function buildBackup(){
+    const data = {};
+    [SETTINGS_KEY, ZOOM_KEY, ITEMS_KEY, HISTORY_KEY, CUSTOMERS_KEY, DRAFT_KEY].forEach(k => {
+      const raw = localStorage.getItem(k);
+      if(raw !== null){
+        try{ data[k] = JSON.parse(raw); }catch(e){ data[k] = raw; }
+      }
+    });
+    return { app:'invoice-app', version: APP_VERSION.replace(/^x/, ''), exportedAt: new Date().toISOString(), data: data };
+  }
+  function backupFilename(date){
+    return 'invoice-backup-' + date.toISOString().slice(0, 10) + '.json';
+  }
+  function exportBackup(){
+    const backup = buildBackup();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFilename(new Date(backup.exportedAt));
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return backup;
+  }
 
   document.getElementById('setRows').addEventListener('input', e => {
     SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
