@@ -496,7 +496,7 @@
     </svg>
     <h1>برنامج الفاتورة</h1>
     <p>سجّل الدخول للمتابعة</p>
-    <div class="ver">الإصدار: <span id="ver">x20261221a</span></div>
+    <div class="ver">الإصدار: <span id="ver">x20261221b</span></div>
     <select id="projSel" onchange="onProjChange()"></select>
     <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
     <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
@@ -765,18 +765,27 @@
     const n = parseFloat(v);
     return isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
   }
-  function loadSettings(){
-    const s = readLS(SETTINGS_KEY, {});
-    SETTINGS = {
+  function normalizeSettings(s){
+    s = s || {};
+    return {
       font: FONT_OPTIONS.includes(s.font) ? s.font : SETTINGS_DEFAULTS.font,
       tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
       rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
       rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight))
     };
+  }
+  function loadSettings(){
+    SETTINGS = normalizeSettings(readLS(SETTINGS_KEY, {}));
     ROWS = SETTINGS.rows;
   }
-  function saveSettings(){ writeLS(SETTINGS_KEY, SETTINGS); }
+  function saveSettings(){
+    writeLS(SETTINGS_KEY, SETTINGS);
+    pushDisplayPrefs();
+  }
   const ZOOM_KEY = 'invoice_zoom_v1';
+  const PREFS_TABLE = 'app_settings';
+  const PREFS_KEY = 'display_prefs_v1';
+  const PREFS_AT_LS = 'invoice_prefs_at_v1';
   let ZOOM = 100;
   function clampZoom(v){
     const n = parseFloat(v);
@@ -784,7 +793,21 @@
     return Math.min(150, Math.max(70, Math.round(n / 10) * 10));
   }
   function loadZoom(){ ZOOM = clampZoom(readLS(ZOOM_KEY, 100)); }
-  function saveZoom(){ writeLS(ZOOM_KEY, ZOOM); }
+  function saveZoom(){
+    writeLS(ZOOM_KEY, ZOOM);
+    pushDisplayPrefs();
+  }
+  function buildDisplayPrefs(){
+    return {
+      font: SETTINGS.font, tableFont: SETTINGS.tableFont, rows: SETTINGS.rows,
+      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, localAt: Date.now()
+    };
+  }
+  function pushDisplayPrefs(){
+    const value = buildDisplayPrefs();
+    localStorage.setItem(PREFS_AT_LS, String(value.localAt));
+    rowUpsert(PREFS_TABLE, { key: PREFS_KEY, value: value, updated_at: value.localAt });
+  }
   function applyZoom(){
     const el = document.getElementById('pages');
     if(el) el.style.zoom = String(ZOOM / 100);
@@ -980,6 +1003,35 @@
       customersCache = readLS(CUSTOMERS_KEY, []);
       historyCache   = readLS(HISTORY_KEY, []);
     }
+  }
+
+  // Apply remote display prefs locally (never touches invoices/items/customers).
+  function applyDisplayPrefs(value, updatedAt){
+    const v = value || {};
+    SETTINGS = normalizeSettings(v);
+    ZOOM = clampZoom(v.zoom);
+    writeLS(SETTINGS_KEY, SETTINGS);
+    writeLS(ZOOM_KEY, ZOOM);
+    localStorage.setItem(PREFS_AT_LS, String(updatedAt || 0));
+    applySettings();
+    applyZoom();
+    renderZoom();
+    syncSettingsControls();
+    if(SETTINGS.rows !== lastRebuiltRows) rebuildRows();
+  }
+  // Pull display prefs once after sbLoad; newest wins, silent localStorage fallback.
+  async function pullDisplayPrefs(){
+    if(OFFLINE_MODE || !SB_READY) return;
+    try{
+      const { data, error } = await sb.from(PREFS_TABLE)
+        .select('value,updated_at').eq('key', PREFS_KEY).maybeSingle();
+      if(error) return; // table missing / no access → keep localStorage
+      const localAt = Number(localStorage.getItem(PREFS_AT_LS) || 0);
+      if(!data){ pushDisplayPrefs(); return; }
+      const remoteAt = Number(data.updated_at) || 0;
+      if(remoteAt > localAt) applyDisplayPrefs(data.value, remoteAt);
+      else pushDisplayPrefs(); // local newer or tie → push local
+    }catch(e){ /* offline / network → localStorage stays authoritative */ }
   }
 
   // replay local changes to Supabase after a successful login
@@ -2293,6 +2345,9 @@
     syncPageHeaders();
     renumberAll();
     recalcAll();
+    // After the app is initialized: applying remote prefs may rebuild rows,
+    // which re-collects the (already restored) invoice and re-saves the draft.
+    await pullDisplayPrefs();
     const lo = document.querySelector('[onclick="doLogout()"]');
     if(lo){
       const label = OFFLINE_MODE ? 'دخول / مزامنة' : 'خروج';
