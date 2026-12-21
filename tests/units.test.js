@@ -71,3 +71,26 @@ test('unit suggestions come from settings units only', () => {
   const pool = w.eval('unitSuggestPool(document.querySelector(".items-body td.col-unit"))');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(pool)), ['كغ','لتر']);
 });
+
+test('items modal has no unit rows or units column', () => {
+  const dom = boot(); const d = dom.window.document;
+  assert.strictEqual(d.getElementById('unitRows'), null);
+  assert.ok(![...d.querySelectorAll('#itemsModal th')].some(th => th.textContent.includes('الوحدات')));
+});
+
+test('editing an item keeps its stored units', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  w.eval("itemsCache = [{ name:'صنف قديم', units:[{unit:'كغ', price:'5'}] }]; loadItems(); openItems(); editItem('صنف قديم');");
+  d.getElementById('fName').value = 'صنف قديم';
+  d.getElementById('saveBtn').click();
+  const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
+  assert.deepStrictEqual(saved.find(x => x.name === 'صنف قديم').units, [{ unit:'كغ', price:'5' }]);
+});
+
+test('new item saves with empty units', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  d.getElementById('fName').value = 'صنف جديد';
+  d.getElementById('saveBtn').click();
+  const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
+  assert.deepStrictEqual(saved.find(x => x.name === 'صنف جديد').units, []);
+});

@@ -568,14 +568,11 @@
         <button class="btn" id="saveBtn" onclick="submitItemForm()">إضافة</button>
         <button class="btn gray" id="cancelBtn" onclick="cancelEdit()" style="display:none">إلغاء</button>
       </div>
-      <div id="unitRows"></div>
-      <button class="btn gray" type="button" onclick="addUnitRow()" style="margin-bottom:12px">+ إضافة وحدة</button>
-      <input type="text" id="itemsSearch" placeholder="بحث باسم الصنف أو الوحدة..." oninput="renderItems()">
+      <input type="text" id="itemsSearch" placeholder="بحث باسم الصنف..." oninput="renderItems()">
       <table>
         <thead>
           <tr>
             <th class="sortable" onclick="setSort('name')">اسم الصنف <span class="arrow" id="s-name"></span></th>
-            <th>الوحدات والأسعار</th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -1531,59 +1528,20 @@
   function itemFormNext(el, e){
     if(e.key !== 'Enter') return;
     e.preventDefault();
-    if(el.id === 'fName'){
-      let first = document.querySelector('#unitRows .unit-row .uUnit');
-      if(!first){ addUnitRow(); first = document.querySelector('#unitRows .unit-row .uUnit'); }
-      if(first) first.focus();
-      return;
-    }
-    if(el.classList.contains('uUnit')){
-      const row = el.closest('.unit-row');
-      const price = row && row.querySelector('.uPrice');
-      if(price) price.focus();
-      return;
-    }
-    if(el.classList.contains('uPrice')){
-      const row = el.closest('.unit-row');
-      const rows = [...document.querySelectorAll('#unitRows .unit-row')];
-      const idx = rows.indexOf(row);
-      if(idx > -1 && idx < rows.length - 1){
-        const nxt = rows[idx + 1].querySelector('.uUnit');
-        if(nxt) nxt.focus();
-      } else {
-        submitItemForm();
-      }
-    }
-  }
-  function addUnitRow(unit, price){
-    const c = document.getElementById('unitRows');
-    const div = document.createElement('div');
-    div.className = 'unit-row';
-    div.innerHTML =
-      '<input type="text" class="uUnit" placeholder="الوحدة" value="' + esc(unit || '') + '" onkeydown="itemFormNext(this,event)">' +
-      '<input type="text" class="uPrice num" placeholder="السعر" value="' + esc(price == null ? '' : String(price)) + '" onkeydown="itemFormNext(this,event)">' +
-      '<button class="btn icon red" type="button" title="حذف الوحدة">' + ICON.del + '</button>';
-    div.querySelector('button').addEventListener('click', () => div.remove());
-    c.appendChild(div);
+    submitItemForm();
   }
   function submitItemForm(){
     const name = document.getElementById('fName').value.trim();
     if(!name){ alert('الرجاء إدخال اسم الصنف'); document.getElementById('fName').focus(); return; }
-    const units = [...document.querySelectorAll('#unitRows .unit-row')].map(r => ({
-      unit: r.querySelector('.uUnit').value.trim(),
-      price: r.querySelector('.uPrice').value.trim()
-    })).filter(u => u.unit);
-    const rec = { name:name, units:units };
+    // Units are managed from Settings now; keep any units already stored for this item.
+    const existing = loadItems().find(it => it.name === (editingName !== null ? editingName : name));
+    const rec = { name:name, units: existing ? (existing.units || []) : [] };
     if(editingName !== null && editingName !== name) rowDelete('items', 'name', editingName);
     const list = loadItems().filter(it => it.name !== name && it.name !== editingName);
-    if(units.length || editingName !== null){
-      list.push(rec);
-      itemsCache = list;
-      writeLS(ITEMS_KEY, list);
-      rowUpsert('items', rec);
-    } else {
-      // do not save item without unit+price in catalog
-    }
+    list.push(rec);
+    itemsCache = list;
+    writeLS(ITEMS_KEY, list);
+    rowUpsert('items', rec);
     cancelEdit();
     renderItems();
     document.getElementById('fName').focus();
@@ -1593,10 +1551,6 @@
     if(!it) return;
     editingName = name;
     document.getElementById('fName').value = it.name;
-    const c = document.getElementById('unitRows');
-    c.innerHTML = '';
-    const us = (it.units && it.units.length) ? it.units : [{ unit:'', price:'' }];
-    us.forEach(u => addUnitRow(u.unit, u.price));
     document.getElementById('saveBtn').textContent = 'حفظ التعديل';
     document.getElementById('cancelBtn').style.display = 'inline-block';
     document.getElementById('fName').focus();
@@ -1604,9 +1558,6 @@
   function cancelEdit(){
     editingName = null;
     document.getElementById('fName').value = '';
-    const c = document.getElementById('unitRows');
-    c.innerHTML = '';
-    addUnitRow();
     document.getElementById('saveBtn').textContent = 'إضافة';
     document.getElementById('cancelBtn').style.display = 'none';
   }
@@ -1617,10 +1568,7 @@
       tr = findEmptyRow();
     }
     if(!tr) return;
-    const u = (it.units || [])[0] || {};
     tr.cells[4].textContent = it.name;
-    tr.cells[3].textContent = u.unit || '';
-    tr.cells[1].textContent = (u.price == null ? '' : u.price);
     recalcAll();
     scheduleDraft();
     scheduleAutoSave();
@@ -1807,9 +1755,7 @@
                 '<td>' +
                   (catalogNames.has(it.name)
                     ? '<button class="btn icon gray" disabled title="موجود" data-act="hadd" data-i="' + i + '" data-j="' + j + '">✓</button>'
-                    : !it.unit
-                      ? '<button class="btn icon gray" disabled title="بلا وحدة" data-act="hadd" data-i="' + i + '" data-j="' + j + '">بلا وحدة</button>'
-                      : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
+                    : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
                 '</td>' +
               '</tr>'
             ).join('') +
@@ -1869,13 +1815,13 @@
 
   function historyAddItem(i, j, btn){
     const line = (histList[i] || {}).items ? histList[i].items[j] : null;
-    if(!line || !line.name || !line.unit) return;
+    if(!line || !line.name) return;
     const list = loadItems();
     if(list.some(x => x.name === line.name)){      // option أ: never modify existing
       if(btn){ btn.disabled = true; btn.textContent = '✓'; btn.title = 'موجود'; btn.classList.add('gray'); }
       return;
     }
-    const rec = { name: line.name, units: [{ unit: line.unit, price: String(line.price == null ? '' : line.price) }] };
+    const rec = { name: line.name, units: [] };
     itemsCache = list.concat([rec]);
     writeLS(ITEMS_KEY, itemsCache);
     rowUpsert('items', rec);
