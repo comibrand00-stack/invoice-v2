@@ -455,6 +455,16 @@
       break-after:auto;
     }
     #pages{ zoom:1 !important; }
+    /* Thermal 80mm: one narrow column, tiny type */
+    html[data-print="80"] .doc-head{ grid-template-columns:1fr; }
+    html[data-print="80"] .doc-head .cell{ border-left:0; border-top:1px solid #333; }
+    html[data-print="80"] .doc-head .cell:first-child{ border-top:0; }
+    html[data-print="80"] .doc-head .cell.full,
+    html[data-print="80"] .doc-head .cell.span2{ grid-column:auto; }
+    html[data-print="80"] .doc-head .lbl{ min-width:48px; font-size:10px; }
+    html[data-print="80"] table{ font-size:8.5px; }
+    html[data-print="80"] th, html[data-print="80"] td{ padding:0 1px; height:auto; }
+    html[data-print="80"] .col-m{ display:none; }
   }
   .login{ position:fixed; inset:0; background:#eef1f5; display:none; align-items:center; justify-content:center; z-index:1000; }
   .login.open{ display:flex; }
@@ -747,6 +757,14 @@
         <span id="setHeightVal">-</span>
       </div>
       <div class="set-group">
+        <label for="setPrint">قالب الطباعة</label>
+        <select id="setPrint">
+          <option value="a4">A4</option>
+          <option value="a5">A5</option>
+          <option value="80">حراري 80مم</option>
+        </select>
+      </div>
+      <div class="set-group">
         <label for="unitsInput">الوحدات</label>
         <div style="display:flex;gap:6px;grid-column:1 / -1">
           <input type="text" id="unitsInput" placeholder="اسم الوحدة" style="flex:1">
@@ -803,10 +821,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261221e';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261221f';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
-  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
+  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
+  const PRINT_TEMPLATES = ['a4','a5','80'];
   const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
   let SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
   let ROWS = SETTINGS_DEFAULTS.rows;
@@ -829,7 +848,8 @@
       tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
       rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
       rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight)),
-      units: normalizeUnits(s.units)
+      units: normalizeUnits(s.units),
+      printTemplate: PRINT_TEMPLATES.includes(s.printTemplate) ? s.printTemplate : SETTINGS_DEFAULTS.printTemplate
     };
   }
   function loadSettings(){
@@ -858,7 +878,8 @@
   function buildDisplayPrefs(){
     return {
       font: SETTINGS.font, tableFont: SETTINGS.tableFont, rows: SETTINGS.rows,
-      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, units: SETTINGS.units.slice(), localAt: Date.now()
+      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, units: SETTINGS.units.slice(),
+      printTemplate: SETTINGS.printTemplate, localAt: Date.now()
     };
   }
   function pushDisplayPrefs(){
@@ -1418,6 +1439,18 @@
     st.setProperty('--table-font', SETTINGS.tableFont + 'px');
     st.setProperty('--row-height', SETTINGS.rowHeight + 'px');
     ROWS = SETTINGS.rows;
+    applyPrintTemplate();
+  }
+
+  // @page cannot read CSS variables, so the chosen paper size is injected.
+  function applyPrintTemplate(){
+    let st = document.getElementById('printTemplateStyle');
+    if(!st){ st = document.createElement('style'); st.id = 'printTemplateStyle'; document.head.appendChild(st); }
+    const t = SETTINGS.printTemplate;
+    st.textContent = t === 'a5' ? '@page{ size:A5; margin:8mm; }'
+      : t === '80' ? '@page{ size:80mm auto; margin:3mm; }'
+      : '@page{ size:A4; margin:0.15in; }';
+    document.documentElement.dataset.print = t;
   }
 
   // Reuse fillForm's redistribution: it re-collects the invoice, rebuilds
@@ -1436,6 +1469,7 @@
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
     document.getElementById('setHeight').value = SETTINGS.rowHeight;
     document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+    document.getElementById('setPrint').value = SETTINGS.printTemplate;
     renderUnitChips();
   }
 
@@ -1462,6 +1496,7 @@
   bindSettingsInput('setFont', 'font', v => FONT_OPTIONS.includes(v) ? v : SETTINGS_DEFAULTS.font);
   bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
   bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
+  bindSettingsInput('setPrint', 'printTemplate', v => PRINT_TEMPLATES.includes(v) ? v : SETTINGS_DEFAULTS.printTemplate);
 
   function renderUnitChips(){
     const c = document.getElementById('unitsChips');

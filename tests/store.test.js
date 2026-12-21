@@ -31,7 +31,7 @@ test('defaults are Arial / 14.5 / 34 / 25 and ROWS follows rows', () => {
   const dom = boot('{}');
   assert.deepStrictEqual(
     JSON.parse(dom.window.eval('JSON.stringify(SETTINGS)')),
-    { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] }
+    { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' }
   );
   assert.strictEqual(dom.window.eval('ROWS'), 34);
 });
@@ -39,14 +39,14 @@ test('defaults are Arial / 14.5 / 34 / 25 and ROWS follows rows', () => {
 test('out-of-range and invalid stored values are clamped', () => {
   const dom = boot(JSON.stringify({ rows:999, tableFont:999, rowHeight:-5, font:'Comic Sans' }));
   const s = JSON.parse(dom.window.eval('JSON.stringify(SETTINGS)'));
-  assert.deepStrictEqual(s, { font:'Arial', tableFont:20, rows:50, rowHeight:20, units:[] });
+  assert.deepStrictEqual(s, { font:'Arial', tableFont:20, rows:50, rowHeight:20, units:[], printTemplate:'a4' });
   assert.strictEqual(dom.window.eval('ROWS'), 50);
 });
 
 test('valid stored values are applied and ROWS follows', () => {
   const dom = boot(JSON.stringify({ font:'Tahoma', tableFont:16, rows:20, rowHeight:30 }));
   const s = JSON.parse(dom.window.eval('JSON.stringify(SETTINGS)'));
-  assert.deepStrictEqual(s, { font:'Tahoma', tableFont:16, rows:20, rowHeight:30, units:[] });
+  assert.deepStrictEqual(s, { font:'Tahoma', tableFont:16, rows:20, rowHeight:30, units:[], printTemplate:'a4' });
   assert.strictEqual(dom.window.eval('ROWS'), 20);
 });
 
