@@ -171,3 +171,19 @@ test('remote rows change triggers rebuildRows exactly when rows differ', async (
   await tick();
   assert.strictEqual(w.eval('window.__rebuilt'), 1, 'different rows → exactly one rebuild');
 });
+
+test('startApp applies remote rows without clobbering the saved draft', async () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  // Unsaved draft exists locally (e.g. user closed the tab mid-invoice).
+  w.eval(`localStorage.setItem('invoice_draft_v1', JSON.stringify({
+    id:null, no:'9001', date:'21-12-2026', customer:'زبون المسودة',
+    items:[{ name:'صنف مسودة', unit:'كغ', qty:'2', price:'7' }] }));`);
+  stubSB(w, { value:{ font:'Arial', tableFont:14.5, rows:20, rowHeight:25, zoom:100, localAt:9 }, updated_at: 9 });
+  w.eval('sbLoad = async () => {}; sbStartAutoRefresh = () => {};'); // isolate boot from real Supabase + keep node from staying alive
+  await w.eval('startApp(true)');
+  await tick();
+  assert.strictEqual(d.getElementById('customer').value, 'زبون المسودة', 'draft restored, not overwritten');
+  assert.strictEqual(w.eval('SETTINGS.rows'), 20, 'remote rows applied');
+  assert.strictEqual(w.eval('ROWS'), 20);
+});

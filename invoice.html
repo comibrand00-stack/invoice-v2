@@ -2334,7 +2334,6 @@
       historyCache   = readLS(HISTORY_KEY, []);
     } else {
       await sbLoad();
-      await pullDisplayPrefs();
       if(!autoRefreshStarted){ sbStartAutoRefresh(); autoRefreshStarted = true; }
     }
     renumberInvoices();
@@ -2346,6 +2345,9 @@
     syncPageHeaders();
     renumberAll();
     recalcAll();
+    // After the app is initialized: applying remote prefs may rebuild rows,
+    // which re-collects the (already restored) invoice and re-saves the draft.
+    await pullDisplayPrefs();
     const lo = document.querySelector('[onclick="doLogout()"]');
     if(lo){
       const label = OFFLINE_MODE ? 'دخول / مزامنة' : 'خروج';
