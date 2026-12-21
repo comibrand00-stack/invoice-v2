@@ -31,7 +31,7 @@ test('buildDisplayPrefs returns the exact shape with localAt = now', () => {
   const before = Date.now();
   const p = w.eval('buildDisplayPrefs()');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(p)),
-    { font:'Tahoma', tableFont:16, rows:20, rowHeight:30, zoom:90, localAt:p.localAt });
+    { font:'Tahoma', tableFont:16, rows:20, rowHeight:30, zoom:90, units:[], localAt:p.localAt });
   assert.ok(p.localAt >= before && p.localAt <= Date.now());
 });
 

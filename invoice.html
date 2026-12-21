@@ -392,6 +392,8 @@
     margin-bottom:16px;
   }
   .set-group label{ grid-column:1 / -1; font-weight:bold; }
+  .unit-chip{ display:inline-flex; align-items:center; gap:4px; background:#eef1f5; border-radius:14px; padding:3px 10px; font-size:13px; }
+  .unit-chip button{ border:0; background:none; color:#c00; cursor:pointer; font-size:15px; line-height:1; padding:0; }
   .set-group select{
     grid-column:1 / -1;
     width:100%;
@@ -744,6 +746,14 @@
         <input type="range" id="setHeight" min="20" max="40" step="1">
         <span id="setHeightVal">-</span>
       </div>
+      <div class="set-group">
+        <label for="unitsInput">الوحدات</label>
+        <div style="display:flex;gap:6px;grid-column:1 / -1">
+          <input type="text" id="unitsInput" placeholder="اسم الوحدة" style="flex:1">
+          <button class="btn" type="button" id="unitsAdd">إضافة</button>
+        </div>
+        <div id="unitsChips" style="grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn gray" onclick="closeSettings()">إغلاق</button>
@@ -757,7 +767,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   const SETTINGS_KEY = 'invoice_settings_v1';
-  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 };
+  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
   const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
   let SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
   let ROWS = SETTINGS_DEFAULTS.rows;
@@ -765,13 +775,22 @@
     const n = parseFloat(v);
     return isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
   }
+  function normalizeUnits(list){
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(u => {
+      const s = String(u == null ? '' : u).trim();
+      if(s && !out.includes(s) && out.length < 100) out.push(s);
+    });
+    return out;
+  }
   function normalizeSettings(s){
     s = s || {};
     return {
       font: FONT_OPTIONS.includes(s.font) ? s.font : SETTINGS_DEFAULTS.font,
       tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
       rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
-      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight))
+      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight)),
+      units: normalizeUnits(s.units)
     };
   }
   function loadSettings(){
@@ -800,7 +819,7 @@
   function buildDisplayPrefs(){
     return {
       font: SETTINGS.font, tableFont: SETTINGS.tableFont, rows: SETTINGS.rows,
-      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, localAt: Date.now()
+      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, units: SETTINGS.units.slice(), localAt: Date.now()
     };
   }
   function pushDisplayPrefs(){
@@ -1402,6 +1421,7 @@
 
   function openSettings(){
     syncSettingsControls();
+    renderUnitChips();
     document.getElementById('settingsModal').classList.add('open');
   }
   function closeSettings(){
@@ -1423,6 +1443,38 @@
   bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
   bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
 
+  function renderUnitChips(){
+    const c = document.getElementById('unitsChips');
+    if(!c) return;
+    c.innerHTML = SETTINGS.units.map(u =>
+      '<span class="unit-chip">' + esc(u) +
+        '<button type="button" data-unit="' + esc(u) + '" title="حذف">×</button></span>'
+    ).join('');
+  }
+  function addSettingUnit(){
+    const input = document.getElementById('unitsInput');
+    const name = (input.value || '').trim();
+    if(!name || SETTINGS.units.includes(name)){ input.value = ''; return false; }
+    SETTINGS.units = SETTINGS.units.concat([name]).slice(0, 100);
+    input.value = '';
+    saveSettings();
+    renderUnitChips();
+    return true;
+  }
+  function removeSettingUnit(name){
+    SETTINGS.units = SETTINGS.units.filter(u => u !== name);
+    saveSettings();
+    renderUnitChips();
+  }
+  document.getElementById('unitsAdd').addEventListener('click', addSettingUnit);
+  document.getElementById('unitsInput').addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); addSettingUnit(); }
+  });
+  document.getElementById('unitsChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-unit]');
+    if(b) removeSettingUnit(b.dataset.unit);
+  });
+
   document.getElementById('setRows').addEventListener('input', e => {
     SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
@@ -1437,8 +1489,9 @@
   });
 
   document.getElementById('resetSettings').addEventListener('click', () => {
-    SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+    SETTINGS = normalizeSettings(SETTINGS_DEFAULTS);
     syncSettingsControls();
+    renderUnitChips();
     applySettings();
     saveSettings();
     if(SETTINGS.rows !== lastRebuiltRows) rebuildRows();
