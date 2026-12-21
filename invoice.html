@@ -747,6 +747,8 @@
     <div class="modal-actions">
       <button class="btn gray" onclick="closeSettings()">إغلاق</button>
       <button class="btn gray" id="exportBackup" onclick="exportBackup()">تصدير نسخة احتياطية</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="onRestoreFile(this)">
+      <button class="btn gray" id="restoreBackup" onclick="document.getElementById('restoreFile').click()">استعادة من نسخة احتياطية</button>
       <button class="btn red" id="resetSettings">استعادة الافتراضية</button>
     </div>
   </div>
@@ -1469,6 +1471,60 @@
     a.remove();
     URL.revokeObjectURL(url);
     return backup;
+  }
+  // Validate a backup file's text; keep only keys this app owns.
+  function parseBackup(text){
+    let b;
+    try{ b = JSON.parse(text); }catch(e){ throw new Error('الملف ليس JSON صالحاً'); }
+    if(!b || b.app !== 'invoice-app' || !b.data || typeof b.data !== 'object'){
+      throw new Error('ليست نسخة احتياطية لهذا البرنامج');
+    }
+    const data = {};
+    [SETTINGS_KEY, ZOOM_KEY, ITEMS_KEY, HISTORY_KEY, CUSTOMERS_KEY, DRAFT_KEY].forEach(k => {
+      if(b.data[k] !== undefined && b.data[k] !== null) data[k] = b.data[k];
+    });
+    return { app:b.app, version:b.version || '', exportedAt:b.exportedAt || '', data:data };
+  }
+  function backupSummary(b){
+    const n = k => Array.isArray(b.data[k]) ? b.data[k].length : 0;
+    return 'فواتير: ' + n(HISTORY_KEY) + ' | أصناف: ' + n(ITEMS_KEY) + ' | عملاء: ' + n(CUSTOMERS_KEY) +
+      (b.exportedAt ? ' | تاريخ النسخة: ' + String(b.exportedAt).slice(0, 10) : '');
+  }
+  // Write the backup locally, then merge it to Supabase (upserts only, never deletes).
+  function restoreBackup(b){
+    const data = (b && b.data) || {};
+    Object.keys(data).forEach(k => writeLS(k, data[k]));
+    SETTINGS = normalizeSettings(readLS(SETTINGS_KEY, {}));
+    ROWS = SETTINGS.rows;
+    ZOOM = clampZoom(readLS(ZOOM_KEY, 100));
+    writeLS(SETTINGS_KEY, SETTINGS);
+    writeLS(ZOOM_KEY, ZOOM);
+    itemsCache = readLS(ITEMS_KEY, []);
+    customersCache = readLS(CUSTOMERS_KEY, []);
+    historyCache = readLS(HISTORY_KEY, []);
+    loadItems().forEach(it => rowUpsert('items', { name:it.name, units:it.units || [] }));
+    customersCache.forEach(n => rowUpsert('customers', { name:n }));
+    historyCache.forEach(v => rowUpsert('invoices', invoiceRow(v)));
+    pushDisplayPrefs();   // fresh localAt so the restored settings win
+    return true;
+  }
+  function onRestoreFile(input){
+    const f = input.files && input.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let b;
+      try{ b = parseBackup(String(reader.result)); }
+      catch(e){ alert('تعذّر الاستعادة: ' + (e.message || e)); input.value = ''; return; }
+      if(!confirm('استعادة النسخة الاحتياطية؟\n' + backupSummary(b) + '\nسيتم استبدال البيانات المحلية ورفعها إلى الخادم.')){
+        input.value = '';
+        return;
+      }
+      restoreBackup(b);
+      location.reload();
+    };
+    reader.readAsText(f);
+    input.value = '';
   }
 
   document.getElementById('setRows').addEventListener('input', e => {

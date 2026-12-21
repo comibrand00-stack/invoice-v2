@@ -58,3 +58,53 @@ test('exportBackup downloads the JSON file', () => {
   assert.match(clicked.download, /^invoice-backup-\d{4}-\d{2}-\d{2}\.json$/);
   assert.strictEqual(w.eval('window.__blob.type'), 'application/json');
 });
+
+test('restore controls exist in the settings modal', () => {
+  const dom = boot(); const d = dom.window.document;
+  assert.ok(d.getElementById('restoreFile'), 'hidden file input exists');
+  assert.strictEqual(d.getElementById('restoreFile').type, 'file');
+  assert.strictEqual(d.getElementById('restoreBackup').textContent.trim(), 'استعادة من نسخة احتياطية');
+});
+
+test('parseBackup rejects files that are not app backups', () => {
+  const dom = boot(); const w = dom.window;
+  assert.throws(() => w.eval("parseBackup('{\"a\":1}')"));
+  assert.throws(() => w.eval("parseBackup('not json')"));
+});
+
+test('parseBackup keeps only known data keys', () => {
+  const dom = boot(); const w = dom.window;
+  const b = JSON.parse(JSON.stringify(w.eval(
+    "parseBackup('{\"app\":\"invoice-app\",\"data\":{\"invoice_items_v1\":[1],\"evil\":2}}')")));
+  assert.deepStrictEqual(Object.keys(b.data), ['invoice_items_v1']);
+});
+
+test('restoreBackup writes local data, updates caches and pushes to the server', () => {
+  const dom = boot(); const w = dom.window;
+  w.localStorage.setItem('invoice_settings_v1', JSON.stringify({ font:'Tahoma', tableFont:16, rows:20, rowHeight:30, units:['كغ'] }));
+  w.localStorage.setItem('invoice_items_v1', JSON.stringify([{ name:'صنف مستعاد', units:[] }]));
+  w.localStorage.setItem('invoice_history_v1', JSON.stringify([{ id:'inv_9', no:'9', date:'01-01-2026', customer:'أحمد', items:[], savedAt:1 }]));
+  w.localStorage.setItem('invoice_customers_v1', JSON.stringify(['أحمد']));
+  const backup = w.eval('JSON.stringify(buildBackup())');
+  w.eval("localStorage.clear(); SETTINGS.font='Arial'; itemsCache=[]; customersCache=[]; historyCache=[];");
+  w.eval("window.__up=[]; window.__del=[]; rowUpsert=(t,r)=>window.__up.push([t,r]); rowDelete=(...a)=>window.__del.push(a);");
+  w.eval('restoreBackup(parseBackup(' + JSON.stringify(backup) + '))');
+  assert.strictEqual(w.eval('SETTINGS.font'), 'Tahoma');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('SETTINGS.units'))), ['كغ']);
+  assert.strictEqual(JSON.parse(w.localStorage.getItem('invoice_settings_v1')).font, 'Tahoma');
+  assert.strictEqual(w.eval('itemsCache.length'), 1);
+  const tables = new Set(JSON.parse(JSON.stringify(w.eval('window.__up'))).map(x => x[0]));
+  ['items', 'customers', 'invoices', 'app_settings'].forEach(t => assert.ok(tables.has(t), 'pushed ' + t));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('window.__del'))), [], 'never deletes');
+});
+
+test('backupSummary reports counts', () => {
+  const dom = boot(); const w = dom.window;
+  w.eval("window.__b = parseBackup('{\"app\":\"invoice-app\",\"exportedAt\":\"2026-12-21T05:00:00Z\",\"data\":{\"invoice_history_v1\":[{},{}],\"invoice_items_v1\":[{}],\"invoice_customers_v1\":[\"a\",\"b\",\"c\"]}}')");
+  const s = w.eval('backupSummary(window.__b)');
+  assert.ok(s.includes('فواتير: 2'), s);
+  assert.ok(s.includes('أصناف: 1'), s);
+  assert.ok(s.includes('عملاء: 3'), s);
+  assert.ok(s.includes('2026-12-21'), s);
+});
+
