@@ -200,3 +200,58 @@ test('stale + on another open row flips to ✓ in place and does not duplicate',
   assert.strictEqual(first.textContent.trim(), 'تمت الإضافة');
   assert.strictEqual(w.eval('loadItems().length'), 1);
 });
+
+test('history search filters by number, customer and date with Arabic normalization', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  seed(dom, [
+    { id:'inv_1', no:'1025', date:'20-12-2026', customer:'أحمد', savedAt:3, items:[] },
+    { id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt:2, items:[] },
+    { id:'inv_3', no:'1027', date:'22-01-2027', customer:'سارة', savedAt:1, items:[] }
+  ]);
+  w.eval('openHistory()');
+  const input = d.getElementById('historySearch');
+  const mainRows = () => [...d.querySelectorAll('#historyBody > tr:not(.hist-detail)')];
+  const type = t => { input.value = t; input.dispatchEvent(new w.Event('input', { bubbles:true })); };
+  type('1026');
+  assert.strictEqual(mainRows().length, 1);
+  assert.ok(mainRows()[0].textContent.includes('خالد'));
+  type('احمد');                       // alef without hamza matches «أحمد»
+  assert.strictEqual(mainRows().length, 1);
+  assert.ok(mainRows()[0].textContent.includes('أحمد'));
+  type('22-01');
+  assert.strictEqual(mainRows().length, 1);
+  assert.ok(mainRows()[0].textContent.includes('سارة'));
+  type('zzz');
+  assert.strictEqual(mainRows().length, 0);
+  assert.strictEqual(d.getElementById('historyEmpty').style.display, 'block');
+});
+
+test('history search summary reflects filtered results and Esc clears it', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  seed(dom, [
+    { id:'inv_1', no:'1025', date:'20-12-2026', customer:'أحمد', savedAt:2,
+      items:[{ name:'x', unit:'كغ', qty:'2', price:'10' }] },
+    { id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt:1, items:[] }
+  ]);
+  w.eval('openHistory()');
+  const input = d.getElementById('historySearch');
+  input.value = '1026';
+  input.dispatchEvent(new w.Event('input', { bubbles:true }));
+  const sum = d.getElementById('historySummary').textContent;
+  assert.ok(sum.includes('عدد الفواتير: 1'), sum);
+  assert.ok(sum.includes('مجموع القيمة: 0'), sum);
+  input.dispatchEvent(new w.KeyboardEvent('keydown', { key:'Escape', bubbles:true }));
+  assert.strictEqual(input.value, '');
+  assert.strictEqual(d.querySelectorAll('#historyBody > tr:not(.hist-detail)').length, 2);
+});
+
+test('opening history resets the search field', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  seed(dom, [{ id:'inv_1', no:'1025', date:'20-12-2026', customer:'أحمد', savedAt:1, items:[] }]);
+  w.eval('openHistory()');
+  const input = d.getElementById('historySearch');
+  input.value = '1025';
+  input.dispatchEvent(new w.Event('input', { bubbles:true }));
+  w.eval('closeHistory(); openHistory()');
+  assert.strictEqual(input.value, '');
+});

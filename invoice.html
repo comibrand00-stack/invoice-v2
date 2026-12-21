@@ -488,7 +488,7 @@
     </svg>
     <h1>برنامج الفاتورة</h1>
     <p>سجّل الدخول للمتابعة</p>
-    <div class="ver">الإصدار: <span id="ver">x20261221c</span></div>
+    <div class="ver">الإصدار: <span id="ver"></span></div>
     <select id="projSel" onchange="onProjChange()"></select>
     <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
     <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
@@ -584,6 +584,8 @@
       <button class="x" onclick="closeHistory()">×</button>
     </div>
     <div class="modal-body">
+      <input type="text" id="historySearch" placeholder="بحث برقم الفاتورة أو العميل أو التاريخ..." style="width:100%;margin-bottom:10px"
+        oninput="renderHistory()" onkeydown="if(event.key==='Escape'){ this.value=''; renderHistory(); }">
       <div class="history-summary" id="historySummary"></div>
       <table>
         <thead>
@@ -753,6 +755,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+  const APP_VERSION = 'x20261221c';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
   const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
@@ -1299,29 +1303,6 @@
     if(changed){ itemsCache = list; writeLS(ITEMS_KEY, list); list.forEach(it => rowUpsert('items', { name:it.name, units:it.units })); }
     return list;
   }
-  function findUnitPrice(name, unit){
-    const it = loadItems().find(x => x.name === name);
-    if(!it) return null;
-    const u = (it.units || []).find(x => x.unit === unit);
-    return u ? u.price : null;
-  }
-  function addUnitToItem(name, unit, price){
-    name = (name || '').trim();
-    if(!name) return;
-    const list = loadItems();
-    let it = list.find(x => x.name === name);
-    if(!it){ it = { name:name, units:[] }; list.push(it); }
-    unit = (unit || '').trim();
-    if(unit){
-      const p = String(price == null ? '' : price);
-      const j = it.units.findIndex(u => u.unit === unit);
-      if(j >= 0){ if(p !== '') it.units[j] = { unit:unit, price:p }; }
-      else it.units.push({ unit:unit, price:p });
-    }
-    itemsCache = list;
-    writeLS(ITEMS_KEY, list);
-    rowUpsert('items', { name:it.name, units:it.units });
-  }
   function deleteItem(name){
     itemsCache = loadItems().filter(it => it.name !== name);
     writeLS(ITEMS_KEY, itemsCache);
@@ -1708,7 +1689,17 @@
       if(cur){ const el = document.getElementById('invNo'); if(el) el.value = cur.no; syncPageHeaders(); }
     }
   }
+  function normAr(s){
+    return String(s == null ? '' : s)
+      .replace(/[\u064B-\u065F\u0670]/g, '')   // tashkeel
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .trim()
+      .toLowerCase();
+  }
   function openHistory(){
+    document.getElementById('historySearch').value = '';
     renderHistory();
     document.getElementById('historyModal').classList.add('open');
   }
@@ -1717,9 +1708,12 @@
   }
   function renderHistory(){
     histList = loadHistory().slice().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    const q = normAr(document.getElementById('historySearch').value);
+    const shown = histList.map((inv, i) => ({ inv, i })).filter(({ inv }) =>
+      !q || normAr(inv.no).includes(q) || normAr(inv.customer).includes(q) || normAr(inv.date).includes(q));
     const catalogNames = new Set(loadItems().map(x => x.name));
     const body = document.getElementById('historyBody');
-    body.innerHTML = histList.map((inv, i) => {
+    body.innerHTML = shown.map(({ inv, i }) => {
       const d = new Date(inv.savedAt || Date.now());
       const when = d.toLocaleDateString('en-GB') + ' ' +
                    d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
@@ -1757,13 +1751,15 @@
       '</tr>' +
       '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="6">' + detail + '</td></tr>';
     }).join('');
-    document.getElementById('historyEmpty').style.display = histList.length ? 'none' : 'block';
-    const total = histList.reduce((s, inv) => s + invoiceTotal(inv), 0);
+    const empty = document.getElementById('historyEmpty');
+    empty.style.display = shown.length ? 'none' : 'block';
+    empty.textContent = (histList.length && !shown.length) ? 'لا توجد نتائج مطابقة' : 'لا توجد فواتير محفوظة بعد';
+    const total = shown.reduce((s, x) => s + invoiceTotal(x.inv), 0);
     const sum = document.getElementById('historySummary');
     if(sum){
-      sum.style.display = histList.length ? 'flex' : 'none';
+      sum.style.display = shown.length ? 'flex' : 'none';
       sum.innerHTML =
-        '<span>عدد الفواتير: <b>' + histList.length + '</b></span>' +
+        '<span>عدد الفواتير: <b>' + shown.length + '</b></span>' +
         '<span>مجموع القيمة: <b>' + fmt(total) + '</b></span>';
     }
   }
