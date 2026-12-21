@@ -146,6 +146,8 @@ test('+ adds new item via catalog save path', () => {
   const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
   assert.strictEqual(btn.disabled, true);
   assert.strictEqual(btn.textContent.trim(), 'تمت الإضافة');
+  assert.strictEqual(btn.title, 'تمت الإضافة');
+  assert.ok(btn.classList.contains('gray'));
 });
 
 test('existing catalog name renders disabled "موجود" and catalog unchanged after click', () => {
@@ -171,4 +173,29 @@ test('empty unit renders disabled "بلا وحدة" and nothing saved', () => {
   assert.strictEqual(btn.disabled, true);
   assert.strictEqual(btn.textContent.trim(), 'بلا وحدة');
   assert.strictEqual(w.localStorage.getItem('invoice_items_v1'), null);
+});
+
+test('stale + on another open row flips to "موجود" in place and does not duplicate', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  const line = { name:'قطعة برادة', unit:'كغ', qty:'50', price:'5' };
+  seed(dom, [
+    { id:'inv_1', no:'1025', date:'20-12-2026', customer:'أحمد', savedAt: 1766200000000, items:[line] },
+    { id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt: 1766300000000, items:[line] }
+  ], []);
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  d.querySelector('button[data-act="expand"][data-i="1"]').click();
+  const first = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
+  const second = d.querySelector('button[data-act="hadd"][data-i="1"][data-j="0"]');
+  first.click();
+  assert.strictEqual(w.eval('loadItems().length'), 1);
+  assert.strictEqual(second.disabled, false, 'other open row not re-rendered');
+  second.click();
+  assert.strictEqual(d.querySelector('button[data-act="hadd"][data-i="1"][data-j="0"]'), second, 'flipped in place, no re-render');
+  assert.strictEqual(second.disabled, true);
+  assert.strictEqual(second.textContent.trim(), 'موجود');
+  assert.strictEqual(second.title, 'موجود');
+  assert.ok(second.classList.contains('gray'));
+  assert.strictEqual(first.textContent.trim(), 'تمت الإضافة');
+  assert.strictEqual(w.eval('loadItems().length'), 1);
 });
