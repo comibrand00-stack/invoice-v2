@@ -2083,7 +2083,7 @@
   }
   function showUnitSuggest(el, q){
     const items = unitSuggestPool(el)
-      .filter(u => !q || u.includes(q))
+      .filter(u => !q || u.startsWith(q))
       .slice(0, 10)
       .map(u => ({ label:u }));
     renderSuggest(el, items, sug => applyUnitSuggest(el, sug));

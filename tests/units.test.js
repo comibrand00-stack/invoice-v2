@@ -94,3 +94,17 @@ test('new item saves with empty units', () => {
   const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
   assert.deepStrictEqual(saved.find(x => x.name === 'صنف جديد').units, []);
 });
+
+test('unit suggestions match the start of the letter/word only', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  w.eval("SETTINGS.units = ['كغ','قطعة','كرتون'];");
+  const cell = d.querySelector('.items-body td.col-unit');
+  const opts = () => [...d.querySelectorAll('#suggest .opt')].map(o => o.textContent);
+  const type = t => { cell.textContent = t; cell.dispatchEvent(new w.Event('input', { bubbles:true })); };
+  type('ق');
+  assert.deepStrictEqual(opts(), ['قطعة'], 'only units starting with the letter');
+  type('كر');
+  assert.deepStrictEqual(opts(), ['كرتون'], 'word prefix');
+  type('غ');
+  assert.deepStrictEqual(opts(), [], 'mid-word matches are hidden');
+});
