@@ -130,3 +130,45 @@ test('records without id fall back to index for expand state', () => {
   d.querySelector('button[data-act="expand"][data-i="0"]').click();
   assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, 'none');
 });
+
+test('+ adds new item via catalog save path', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  seed(dom, SEED, []);
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]').click();
+  const saved = JSON.parse(w.localStorage.getItem('invoice_items_v1'));
+  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(saved[0].name, 'قطعة برادة');
+  assert.deepStrictEqual(saved[0].units, [{ unit:'كغ', price:'5' }]); // qty dropped
+  const loaded = w.eval('loadItems()');
+  assert.strictEqual(loaded.length, 1);
+  const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
+  assert.strictEqual(btn.disabled, true);
+  assert.strictEqual(btn.textContent.trim(), 'تمت الإضافة');
+});
+
+test('existing catalog name renders disabled "موجود" and catalog unchanged after click', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  const before = [{ name:'قطعة برادة', units:[{ unit:'كغ', price:'9' }] }];
+  seed(dom, SEED, before);
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
+  assert.strictEqual(btn.disabled, true);
+  assert.strictEqual(btn.textContent.trim(), 'موجود');
+  btn.click();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('loadItems()'))), before, 'catalog untouched');
+});
+
+test('empty unit renders disabled "بلا وحدة" and nothing saved', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  seed(dom, [{ id:'inv_4', no:'1028', date:'22-12-2026', customer:'x', savedAt: 1766500000000,
+    items:[{ name:'صنف بلا وحدة', unit:'', qty:'1', price:'3' }] }], []);
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
+  assert.strictEqual(btn.disabled, true);
+  assert.strictEqual(btn.textContent.trim(), 'بلا وحدة');
+  assert.strictEqual(w.localStorage.getItem('invoice_items_v1'), null);
+});
