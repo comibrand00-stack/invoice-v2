@@ -167,6 +167,11 @@
     border-top:1px solid #333;
     border-left:0;
   }
+  .doc-head .cell.span2{
+    grid-column:1 / 3;
+    border-top:1px solid #333;
+  }
+  .doc-head .cell.paid-cell{ border-top:1px solid #333; }
   .doc-head .lbl{
     flex:0 0 auto;
     min-width:72px;
@@ -594,6 +599,7 @@
             <th>العميل</th>
             <th>التاريخ</th>
             <th>الإجمالي</th>
+            <th>الحالة</th>
             <th>آخر حفظ</th>
             <th>إجراءات</th>
           </tr>
@@ -626,6 +632,7 @@
             <th class="sortable" onclick="setCustSort('name')">اسم العميل <span class="arrow" id="cs-name"></span></th>
             <th class="sortable" onclick="setCustSort('count')">عدد الفواتير <span class="arrow" id="cs-count"></span></th>
             <th class="sortable" onclick="setCustSort('total')">الإجمالي <span class="arrow" id="cs-total"></span></th>
+            <th class="sortable" onclick="setCustSort('due')">المتبقي <span class="arrow" id="cs-due"></span></th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -652,6 +659,8 @@
             <th>رقم الفاتورة</th>
             <th>التاريخ</th>
             <th>الإجمالي</th>
+            <th>المدفوع</th>
+            <th>المتبقي</th>
             <th></th>
           </tr>
         </thead>
@@ -660,6 +669,8 @@
           <tr>
             <td colspan="2" style="text-align:right;font-weight:bold">الإجمالي</td>
             <td id="statementTotal" class="num" style="text-align:center;font-weight:bold">-</td>
+            <td id="statementPaid" class="num" style="text-align:center;font-weight:bold">-</td>
+            <td id="statementDue" class="num" style="text-align:center;font-weight:bold">-</td>
             <td></td>
           </tr>
         </tfoot>
@@ -758,7 +769,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261221c';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261221d';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
@@ -934,6 +945,7 @@
     return {
       id: v.id, no: v.no || null, date: v.date || null, customer: v.customer || null,
       total: (v.items || []).reduce((s, it) => s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0),
+      paid: (v.paid == null || v.paid === '') ? null : (parseFloat(v.paid) || 0),
       items: v.items || [], saved_at: v.savedAt || 0
     };
   }
@@ -950,7 +962,7 @@
       if(rv.error) throw rv.error;
       itemsCache     = (ri.data || []).map(r => ({ name:r.name, units:r.units || [] }));
       customersCache = (rc.data || []).map(r => r.name);
-      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, items:r.items || [], savedAt:r.saved_at || 0 }));
+      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, items:r.items || [], savedAt:r.saved_at || 0 }));
       writeLS(ITEMS_KEY, itemsCache);
       writeLS(CUSTOMERS_KEY, customersCache);
       writeLS(HISTORY_KEY, historyCache);
@@ -991,7 +1003,7 @@
       if(rv.error) throw rv.error;
       itemsCache     = (ri.data || []).map(r => ({ name:r.name, units:r.units || [] }));
       customersCache = (rc.data || []).map(r => r.name);
-      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, items:r.items || [], savedAt:r.saved_at || 0 }));
+      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, items:r.items || [], savedAt:r.saved_at || 0 }));
       // migrate legacy KV blob to the new tables once
       const map = {};
       ((rk && rk.data) || []).forEach(r => { map[r.key] = r.value; });
@@ -1180,7 +1192,8 @@
         '<div class="cell"><span class="lbl">التاريخ</span><input class="plain num" type="text" id="date"></div>' +
         '<div class="cell"><span class="lbl">رقم الفاتورة</span><input class="plain num" type="text" id="invNo" readonly tabindex="-1"></div>' +
         '<div class="cell no-left"><span class="lbl">نوع الفاتورة</span><span class="fixed">عرض سعر</span></div>' +
-        '<div class="cell full"><span class="lbl">اسم العميل</span><input class="plain" type="text" id="customer"></div>';
+        '<div class="cell span2"><span class="lbl">اسم العميل</span><input class="plain" type="text" id="customer"></div>' +
+        '<div class="cell no-left paid-cell"><span class="lbl">المدفوع</span><input class="plain num" type="text" id="paid" inputmode="decimal"></div>';
     } else {
       head.className = 'doc-head page-head';
       head.innerHTML =
@@ -1642,6 +1655,25 @@
     return (inv.items || []).reduce((s, it) =>
       s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0);
   }
+  // null paid = غير محددة (legacy records) → excluded from balances.
+  function invPaid(inv){
+    const p = inv && inv.paid;
+    if(p == null || p === '') return null;
+    const n = parseFloat(p);
+    return isFinite(n) ? n : null;
+  }
+  function invStatus(inv){
+    const paid = invPaid(inv);
+    if(paid === null) return { key:'unknown', label:'غير محددة' };
+    const t = invoiceTotal(inv);
+    if(paid <= 0) return { key:'unpaid', label:'غير مدفوعة' };
+    if(paid < t) return { key:'partial', label:'جزئية' };
+    return { key:'paid', label:'مدفوعة' };
+  }
+  function invDue(inv){
+    const paid = invPaid(inv);
+    return paid === null ? null : Math.max(invoiceTotal(inv) - paid, 0);
+  }
   function nextInvoiceNo(){
     let max = 0;
     loadHistory().forEach(inv => {
@@ -1678,6 +1710,7 @@
       no: document.getElementById('invNo').value.trim(),
       date: document.getElementById('date').value.trim(),
       customer: document.getElementById('customer').value.trim(),
+      paid: ((document.getElementById('paid') || {}).value || '').trim(),
       items: items
     };
   }
@@ -1748,6 +1781,8 @@
     document.getElementById('invNo').value = inv.no || '';
     document.getElementById('date').value = inv.date || '';
     document.getElementById('customer').value = inv.customer || '';
+    const paidEl = document.getElementById('paid');
+    if(paidEl) paidEl.value = (inv.paid == null) ? '' : inv.paid;
     const rows = getBodies().flatMap(body => [...body.rows]);
     rows.forEach((tr, idx) => {
       const it = items[idx];
@@ -1826,6 +1861,9 @@
         '<td style="text-align:right;font-weight:bold">' + esc(inv.customer || '-') + '</td>' +
         '<td class="num" style="text-align:center">' + esc(inv.date || '-') + '</td>' +
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
+        '<td style="text-align:center">' +
+          '<button class="btn icon gray st-' + invStatus(inv).key + '" data-act="pay" data-i="' + i + '" title="تحديد المدفوع">' + invStatus(inv).label + '</button>' +
+        '</td>' +
         '<td class="num" style="text-align:center;color:#666;font-size:13px">' + when + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
           '<button class="btn icon gray" title="عرض الأصناف" data-act="expand" data-i="' + i + '">' + (open ? '▲' : '▼') + '</button> ' +
@@ -1834,7 +1872,7 @@
           '<button class="btn icon red" title="حذف" data-act="del" data-i="' + i + '">' + ICON.del + '</button>' +
         '</td>' +
       '</tr>' +
-      '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="6">' + detail + '</td></tr>';
+      '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="7">' + detail + '</td></tr>';
     }).join('');
     const empty = document.getElementById('historyEmpty');
     empty.style.display = shown.length ? 'none' : 'block';
@@ -1870,10 +1908,30 @@
       setTimeout(() => window.print(), 200);
     } else if(b.dataset.act === 'del'){
       if(confirm('حذف هذه الفاتورة من السجل؟')){ deleteInvoice(inv.id); renderHistory(); }
+    } else if(b.dataset.act === 'pay'){
+      const cur = invPaid(inv);
+      const v = prompt('المبلغ المدفوع (فارغ = غير محددة، الإجمالي = ' + fmt(invoiceTotal(inv)) + ')', cur == null ? '' : String(cur));
+      if(v === null) return;
+      updateInvoicePaid(inv.id, v.trim() === '' ? null : Math.max(0, parseFloat(v) || 0));
+      renderHistory();
     } else if(b.dataset.act === 'hadd'){
       historyAddItem(+b.dataset.i, +b.dataset.j, b);
     }
   });
+
+  function updateInvoicePaid(id, paid){
+    const list = loadHistory();
+    const i = list.findIndex(x => x.id === id);
+    if(i < 0) return;
+    list[i] = Object.assign({}, list[i], { paid: paid });
+    historyCache = list;
+    writeLS(HISTORY_KEY, list);
+    rowUpsert('invoices', invoiceRow(list[i]));
+    if(currentId === id){
+      const el = document.getElementById('paid');
+      if(el) el.value = paid == null ? '' : paid;
+    }
+  }
 
   function historyAddItem(i, j, btn){
     const line = (histList[i] || {}).items ? histList[i].items[j] : null;
@@ -1899,14 +1957,19 @@
 
   function customerStats(){
     const map = new Map();
-    loadCustomers().forEach(c => map.set(c, { name:c, count:0, total:0 }));
+    loadCustomers().forEach(c => map.set(c, { name:c, count:0, total:0, paid:0, due:0 }));
     loadHistory().forEach(inv => {
       const c = (inv.customer || '').trim();
       if(!c) return;
-      if(!map.has(c)) map.set(c, { name:c, count:0, total:0 });
+      if(!map.has(c)) map.set(c, { name:c, count:0, total:0, paid:0, due:0 });
       const o = map.get(c);
       o.count++;
       o.total += invoiceTotal(inv);
+      const p = invPaid(inv);
+      if(p !== null){   // «غير محددة» excluded from balances
+        o.paid += p;
+        o.due += invDue(inv);
+      }
     });
     return [...map.values()];
   }
@@ -1932,7 +1995,7 @@
       if(custSortField === 'name') return String(a.name).localeCompare(String(b.name), 'ar') * custSortDir;
       return ((a[custSortField] || 0) - (b[custSortField] || 0)) * custSortDir;
     });
-    ['name','count','total'].forEach(f => {
+    ['name','count','total','due'].forEach(f => {
       const el = document.getElementById('cs-' + f);
       if(el) el.textContent = custSortField === f ? (custSortDir > 0 ? '▲' : '▼') : '';
     });
@@ -1942,6 +2005,7 @@
         '<td style="text-align:right;font-weight:bold">' + esc(c.name) + '</td>' +
         '<td class="num" style="text-align:center">' + c.count + '</td>' +
         '<td class="num" style="text-align:center">' + fmt(c.total) + '</td>' +
+        '<td class="num" style="text-align:center">' + fmt(c.due) + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
           '<button class="btn icon" title="كشف حساب" data-act="stmt" data-i="' + i + '">' + ICON.stmt + '</button> ' +
           '<button class="btn icon red" title="حذف العميل" data-act="del" data-i="' + i + '">' + ICON.del + '</button>' +
@@ -1969,6 +2033,8 @@
         '<td class="num" style="text-align:center">' + esc(inv.no || '-') + '</td>' +
         '<td class="num" style="text-align:center">' + esc(inv.date || '-') + '</td>' +
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
+        '<td class="num" style="text-align:center">' + (invPaid(inv) === null ? '-' : fmt(invPaid(inv))) + '</td>' +
+        '<td class="num" style="text-align:center">' + (invDue(inv) === null ? '-' : fmt(invDue(inv))) + '</td>' +
         '<td style="text-align:center;white-space:nowrap">' +
           '<button class="btn icon" title="تعديل" data-act="open" data-i="' + i + '">' + ICON.edit + '</button> ' +
           '<button class="btn icon gray" title="طباعة" data-act="print" data-i="' + i + '">' + ICON.print + '</button>' +
@@ -1976,7 +2042,10 @@
       '</tr>'
     ).join('');
     const total = stmtInvoices.reduce((s, inv) => s + invoiceTotal(inv), 0);
+    const defined = stmtInvoices.filter(inv => invPaid(inv) !== null);
     document.getElementById('statementTotal').textContent = stmtInvoices.length ? fmt(total) : '-';
+    document.getElementById('statementPaid').textContent = defined.length ? fmt(defined.reduce((s, inv) => s + invPaid(inv), 0)) : '-';
+    document.getElementById('statementDue').textContent = defined.length ? fmt(defined.reduce((s, inv) => s + invDue(inv), 0)) : '-';
     closeCustomers();
     document.getElementById('statementModal').classList.add('open');
   }
@@ -1989,18 +2058,23 @@
         '<td>' + esc(inv.no || '-') + '</td>' +
         '<td>' + esc(inv.date || '-') + '</td>' +
         '<td>' + fmt(invoiceTotal(inv)) + '</td>' +
+        '<td>' + (invPaid(inv) === null ? '-' : fmt(invPaid(inv))) + '</td>' +
+        '<td>' + (invDue(inv) === null ? '-' : fmt(invDue(inv))) + '</td>' +
       '</tr>'
     ).join('');
     const total = stmtInvoices.reduce((s, inv) => s + invoiceTotal(inv), 0);
+    const defined = stmtInvoices.filter(inv => invPaid(inv) !== null);
+    const paidSum = defined.reduce((s, inv) => s + invPaid(inv), 0);
+    const dueSum = defined.reduce((s, inv) => s + invDue(inv), 0);
     const today = new Date().toLocaleDateString('en-GB');
     const area = document.getElementById('printArea');
     area.innerHTML =
       '<h2>كشف حساب</h2>' +
       '<div class="sub">العميل: ' + esc(stmtCustomer || '') + ' &nbsp;|&nbsp; التاريخ: ' + today + '</div>' +
       '<table>' +
-        '<thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>' +
+        '<thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>' +
         '<tbody>' + rows + '</tbody>' +
-        '<tfoot><tr><td colspan="2">الإجمالي</td><td>' + fmt(total) + '</td></tr></tfoot>' +
+        '<tfoot><tr><td colspan="2">الإجمالي</td><td>' + fmt(total) + '</td><td>' + fmt(paidSum) + '</td><td>' + fmt(dueSum) + '</td></tr></tfoot>' +
       '</table>';
     document.body.classList.add('printing');
     setTimeout(() => window.print(), 100);
