@@ -1537,6 +1537,7 @@
   /* ============ Invoice history ============ */
   let histList = [];
   const openHist = new Set();
+  const histKey = (inv, i) => (inv.id !== undefined && inv.id !== null) ? inv.id : i;
 
   function loadHistory(){ return historyCache || []; }
   function invoiceTotal(inv){
@@ -1689,7 +1690,7 @@
       const d = new Date(inv.savedAt || Date.now());
       const when = d.toLocaleDateString('en-GB') + ' ' +
                    d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-      const open = openHist.has(i);
+      const open = openHist.has(histKey(inv, i));
       const items = inv.items || [];
       const detail = items.length
         ? '<table class="hist-items"><thead><tr><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th></th></tr></thead><tbody>' +
@@ -1697,8 +1698,8 @@
               '<tr data-j="' + j + '">' +
                 '<td>' + esc(it.name || '') + '</td>' +
                 '<td>' + esc(it.unit || '') + '</td>' +
-                '<td>' + esc(it.qty || '') + '</td>' +
-                '<td>' + esc(it.price || '') + '</td>' +
+                '<td>' + esc(it.qty ?? '') + '</td>' +
+                '<td>' + esc(it.price ?? '') + '</td>' +
                 '<td><button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button></td>' +
               '</tr>'
             ).join('') +
@@ -1735,8 +1736,8 @@
     const inv = histList[+b.dataset.i];
     if(!inv) return;
     if(b.dataset.act === 'expand'){
-      const idx = +b.dataset.i;
-      if(openHist.has(idx)) openHist.delete(idx); else openHist.add(idx);
+      const key = histKey(inv, +b.dataset.i);
+      if(openHist.has(key)) openHist.delete(key); else openHist.add(key);
       renderHistory();
       return;
     }

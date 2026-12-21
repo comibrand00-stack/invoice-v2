@@ -91,3 +91,42 @@ test('detail row escapes item names', () => {
   assert.strictEqual(detail.querySelector('td img'), null, 'no element created from name');
   assert.ok(detail.textContent.includes('<b>صنف</b>'), 'markup shows as literal text');
 });
+
+test('expand state follows the invoice id when a row above is deleted', () => {
+  const dom = boot();
+  // newest first: inv_2 at index 0, inv_1 at index 1
+  seed(dom, SEED.concat([{ id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt: 1766300000000,
+    items:[{ name:'قلم', unit:'قطعة', qty:'2', price:'3' }] }]));
+  const w = dom.window, d = w.document;
+  d.querySelector('button[data-act="expand"][data-i="1"]').click(); // expand inv_1
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="1"]').style.display, '');
+  w.eval("historyCache = historyCache.filter(x => x.id !== 'inv_2'); renderHistory();");
+  const rows = d.querySelectorAll('#historyBody > tr');
+  assert.strictEqual(rows.length, 2); // remaining invoice + its detail row
+  const detail = d.querySelector('tr.hist-detail[data-d-i="0"]');
+  assert.strictEqual(detail.style.display, '', 'inv_1 stays expanded after its row index shifted');
+  assert.ok(detail.textContent.includes('قطعة برادة'), 'expanded detail belongs to inv_1');
+  d.querySelector('button[data-act="expand"][data-i="0"]').click(); // collapse by id
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, 'none');
+});
+
+test('numeric zero qty and price render as 0', () => {
+  const dom = boot();
+  seed(dom, [{ id:'inv_4', no:'1028', date:'23-12-2026', customer:'سالم', savedAt: 1766500000000,
+    items:[{ name:'هدية', unit:'قطعة', qty: 0, price: 0 }] }]);
+  const d = dom.window.document;
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const tds = d.querySelectorAll('tr.hist-detail[data-d-i="0"] tr[data-j] td');
+  assert.strictEqual(tds[2].textContent, '0');
+  assert.strictEqual(tds[3].textContent, '0');
+});
+
+test('records without id fall back to index for expand state', () => {
+  const dom = boot();
+  seed(dom, [{ no:'2001', date:'20-12-2026', customer:'بدون معرف', savedAt: 1766200000000, items:[] }]);
+  const d = dom.window.document;
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, '');
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, 'none');
+});
