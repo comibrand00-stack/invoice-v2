@@ -1367,9 +1367,7 @@
     rowDelete('customers', 'name', name);
   }
   function distinctUnits(){
-    const set = new Set();
-    loadItems().forEach(it => (it.units || []).forEach(u => { if(u.unit) set.add(u.unit); }));
-    return [...set];
+    return (SETTINGS.units || []).slice();
   }
 
   /* ============ Items modal ============ */
@@ -2149,13 +2147,7 @@
     return (el.tagName === 'INPUT' ? el.value : el.textContent).trim();
   }
   function unitSuggestPool(el){
-    const tr = el.closest('tr');
-    const name = tr.cells[4].textContent.trim();
-    const saved = loadItems().find(x => x.name === name);
-    const pool = (saved && saved.units && saved.units.length)
-      ? saved.units.map(u => u.unit).filter(Boolean)
-      : distinctUnits();
-    return [...new Set(pool)];
+    return [...new Set(distinctUnits())];
   }
   function applyUnitSuggest(el, sug){
     const tr = el.closest('tr');

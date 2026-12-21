@@ -63,3 +63,11 @@ test('remote units are applied by pullDisplayPrefs', async () => {
   await new Promise(r => setTimeout(r, 0));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('SETTINGS.units'))), ['لتر','كغ']);
 });
+
+test('unit suggestions come from settings units only', () => {
+  const dom = boot(); const w = dom.window;
+  w.eval("SETTINGS.units = ['كغ','لتر']; itemsCache = [{ name:'صنف قديم', units:[{unit:'علبة', price:'3'}] }];");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('distinctUnits()'))), ['كغ','لتر']);
+  const pool = w.eval('unitSuggestPool(document.querySelector(".items-body td.col-unit"))');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(pool)), ['كغ','لتر']);
+});
