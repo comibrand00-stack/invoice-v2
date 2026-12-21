@@ -767,9 +767,43 @@
 
 <div id="printArea"></div>
 
+<div class="modal" id="creditModal">
+  <div class="modal-box" style="width:min(720px,95vw)">
+    <div class="modal-head">
+      <span id="creditTitle">مرتجع</span>
+      <button class="x" onclick="closeCredit()">×</button>
+    </div>
+    <div class="modal-body">
+      <table>
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th>الوحدة</th>
+            <th>الكمية الأصلية</th>
+            <th>الكمية المرتجعة</th>
+            <th>السعر</th>
+            <th>القيمة</th>
+          </tr>
+        </thead>
+        <tbody id="creditBody"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" style="text-align:right;font-weight:bold">إجمالي المرتجع</td>
+            <td id="creditTotal" class="num" style="text-align:center;font-weight:bold">0</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button class="btn red" onclick="submitCredit()">إنشاء الإشعار الدائن</button>
+      <button class="btn gray" onclick="closeCredit()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261221d';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261221e';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[] };
@@ -946,6 +980,8 @@
       id: v.id, no: v.no || null, date: v.date || null, customer: v.customer || null,
       total: (v.items || []).reduce((s, it) => s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0),
       paid: (v.paid == null || v.paid === '') ? null : (parseFloat(v.paid) || 0),
+      kind: v.kind || null,
+      ref_id: v.refId || null,
       items: v.items || [], saved_at: v.savedAt || 0
     };
   }
@@ -962,7 +998,7 @@
       if(rv.error) throw rv.error;
       itemsCache     = (ri.data || []).map(r => ({ name:r.name, units:r.units || [] }));
       customersCache = (rc.data || []).map(r => r.name);
-      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, items:r.items || [], savedAt:r.saved_at || 0 }));
+      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, kind:r.kind || null, refId:r.ref_id || null, items:r.items || [], savedAt:r.saved_at || 0 }));
       writeLS(ITEMS_KEY, itemsCache);
       writeLS(CUSTOMERS_KEY, customersCache);
       writeLS(HISTORY_KEY, historyCache);
@@ -1003,7 +1039,7 @@
       if(rv.error) throw rv.error;
       itemsCache     = (ri.data || []).map(r => ({ name:r.name, units:r.units || [] }));
       customersCache = (rc.data || []).map(r => r.name);
-      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, items:r.items || [], savedAt:r.saved_at || 0 }));
+      historyCache   = (rv.data || []).map(r => ({ id:r.id, no:r.no, date:r.date, customer:r.customer, paid:r.paid == null ? null : r.paid, kind:r.kind || null, refId:r.ref_id || null, items:r.items || [], savedAt:r.saved_at || 0 }));
       // migrate legacy KV blob to the new tables once
       const map = {};
       ((rk && rk.data) || []).forEach(r => { map[r.key] = r.value; });
@@ -1106,7 +1142,8 @@
     del:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
     open:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
     stmt:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>',
-    print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+    print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+    ret:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>'
   };
 
   function fmt(n){
@@ -1656,6 +1693,7 @@
       s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0);
   }
   // null paid = غير محددة (legacy records) → excluded from balances.
+  function invKind(inv){ return (inv && inv.kind === 'credit') ? 'credit' : 'invoice'; }
   function invPaid(inv){
     const p = inv && inv.paid;
     if(p == null || p === '') return null;
@@ -1663,6 +1701,7 @@
     return isFinite(n) ? n : null;
   }
   function invStatus(inv){
+    if(invKind(inv) === 'credit') return { key:'credit', label:'مرتجع' };
     const paid = invPaid(inv);
     if(paid === null) return { key:'unknown', label:'غير محددة' };
     const t = invoiceTotal(inv);
@@ -1671,8 +1710,10 @@
     return { key:'paid', label:'مدفوعة' };
   }
   function invDue(inv){
-    const paid = invPaid(inv);
-    return paid === null ? null : Math.max(invoiceTotal(inv) - paid, 0);
+    const paid = invPaid(inv) || 0;
+    if(invKind(inv) === 'credit') return invoiceTotal(inv) - paid;  // negative → reduces the balance
+    if(invPaid(inv) === null) return null;
+    return Math.max(invoiceTotal(inv) - paid, 0);
   }
   function nextInvoiceNo(){
     let max = 0;
@@ -1684,9 +1725,10 @@
   }
   function renumberInvoices(){
     const list = loadHistory().slice().sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
-    let changed = false;
-    list.forEach((inv, i) => {
-      const no = 'inv-' + String(i + 1).padStart(5, '0');
+    let changed = false, invN = 0, cnN = 0;
+    list.forEach(inv => {
+      const isCredit = invKind(inv) === 'credit';
+      const no = (isCredit ? 'cn-' : 'inv-') + String(isCredit ? ++cnN : ++invN).padStart(5, '0');
       if(inv.no !== no){ inv.no = no; changed = true; rowUpsert('invoices', invoiceRow(inv)); }
     });
     if(changed){ historyCache = list; writeLS(HISTORY_KEY, list); }
@@ -1862,7 +1904,9 @@
         '<td class="num" style="text-align:center">' + esc(inv.date || '-') + '</td>' +
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
         '<td style="text-align:center">' +
-          '<button class="btn icon gray st-' + invStatus(inv).key + '" data-act="pay" data-i="' + i + '" title="تحديد المدفوع">' + invStatus(inv).label + '</button>' +
+          (invStatus(inv).key === 'credit'
+            ? '<button class="btn icon gray" disabled title="إشعار دائن">مرتجع</button>'
+            : '<button class="btn icon gray st-' + invStatus(inv).key + '" data-act="pay" data-i="' + i + '" title="تحديد المدفوع">' + invStatus(inv).label + '</button>') +
         '</td>' +
         '<td class="num" style="text-align:center;color:#666;font-size:13px">' + when + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
@@ -1870,6 +1914,7 @@
           '<button class="btn icon" title="تعديل" data-act="open" data-i="' + i + '">' + ICON.edit + '</button> ' +
           '<button class="btn icon gray" title="طباعة" data-act="print" data-i="' + i + '">' + ICON.print + '</button> ' +
           '<button class="btn icon red" title="حذف" data-act="del" data-i="' + i + '">' + ICON.del + '</button>' +
+          (invKind(inv) === 'credit' ? '' : ' <button class="btn icon gray" title="مرتجع" data-act="credit" data-i="' + i + '">' + ICON.ret + '</button>') +
         '</td>' +
       '</tr>' +
       '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="7">' + detail + '</td></tr>';
@@ -1914,6 +1959,8 @@
       if(v === null) return;
       updateInvoicePaid(inv.id, v.trim() === '' ? null : Math.max(0, parseFloat(v) || 0));
       renderHistory();
+    } else if(b.dataset.act === 'credit'){
+      openCredit(+b.dataset.i);
     } else if(b.dataset.act === 'hadd'){
       historyAddItem(+b.dataset.i, +b.dataset.j, b);
     }
@@ -1931,6 +1978,80 @@
       const el = document.getElementById('paid');
       if(el) el.value = paid == null ? '' : paid;
     }
+  }
+
+  /* ============ Credit note (partial return) ============ */
+  let creditSource = null;
+  function openCredit(i){
+    const inv = histList[i];
+    if(!inv || invKind(inv) === 'credit') return;
+    creditSource = inv;
+    document.getElementById('creditTitle').textContent =
+      'مرتجع عن الفاتورة ' + (inv.no || '-') + ' - ' + (inv.customer || '');
+    document.getElementById('creditBody').innerHTML = (inv.items || []).map((it, j) =>
+      '<tr data-j="' + j + '">' +
+        '<td style="text-align:right">' + esc(it.name || '') + '</td>' +
+        '<td style="text-align:center">' + esc(it.unit || '') + '</td>' +
+        '<td class="num" style="text-align:center">' + esc(it.qty ?? '') + '</td>' +
+        '<td style="text-align:center"><input type="number" class="creditQty num" min="0" max="' + (parseFloat(it.qty) || 0) + '" step="any" value="0" style="width:90px;text-align:center"></td>' +
+        '<td class="num" style="text-align:center">' + esc(it.price ?? '') + '</td>' +
+        '<td class="num" style="text-align:center">0</td>' +
+      '</tr>'
+    ).join('');
+    recalcCredit();
+    document.getElementById('creditModal').classList.add('open');
+  }
+  function closeCredit(){
+    creditSource = null;
+    document.getElementById('creditModal').classList.remove('open');
+  }
+  function creditQtyOf(tr){
+    const it = creditSource && creditSource.items ? creditSource.items[+tr.dataset.j] : null;
+    const max = (it && parseFloat(it.qty)) || 0;
+    const q = parseFloat(tr.querySelector('.creditQty').value) || 0;
+    return Math.min(Math.max(q, 0), max);
+  }
+  function recalcCredit(){
+    let total = 0;
+    [...document.querySelectorAll('#creditBody tr')].forEach(tr => {
+      const it = creditSource.items[+tr.dataset.j] || {};
+      const val = creditQtyOf(tr) * (parseFloat(it.price) || 0);
+      total += val;
+      tr.cells[5].textContent = fmt(val);
+    });
+    document.getElementById('creditTotal').textContent = fmt(total);
+  }
+  document.getElementById('creditBody').addEventListener('input', e => {
+    if(e.target.classList.contains('creditQty')) recalcCredit();
+  });
+  function submitCredit(){
+    if(!creditSource) return;
+    const items = [];
+    [...document.querySelectorAll('#creditBody tr')].forEach(tr => {
+      const q = creditQtyOf(tr);
+      if(!(q > 0)) return;
+      const it = creditSource.items[+tr.dataset.j] || {};
+      items.push({ name: it.name || '', unit: it.unit || '', qty: String(-q), price: it.price || '' });
+    });
+    if(!items.length){ alert('حدّد كمية مرتجعة واحدة على الأقل'); return; }
+    const d = new Date();
+    const rec = {
+      id: 'inv_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      no: '',
+      date: String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2),
+      customer: creditSource.customer || '',
+      kind: 'credit',
+      refId: creditSource.id,
+      items: items,
+      savedAt: Date.now()
+    };
+    const list = loadHistory();
+    list.push(rec);
+    historyCache = list;
+    writeLS(HISTORY_KEY, list);
+    renumberInvoices();
+    closeCredit();
+    renderHistory();
   }
 
   function historyAddItem(i, j, btn){
@@ -1966,7 +2087,11 @@
       o.count++;
       o.total += invoiceTotal(inv);
       const p = invPaid(inv);
-      if(p !== null){   // «غير محددة» excluded from balances
+      if(invKind(inv) === 'credit'){
+        o.count--;                       // a credit is not an invoice
+        o.paid += (p || 0);
+        o.due += invDue(inv);
+      } else if(p !== null){   // «غير محددة» excluded from balances
         o.paid += p;
         o.due += invDue(inv);
       }
@@ -2042,10 +2167,12 @@
       '</tr>'
     ).join('');
     const total = stmtInvoices.reduce((s, inv) => s + invoiceTotal(inv), 0);
-    const defined = stmtInvoices.filter(inv => invPaid(inv) !== null);
+    const withDue = stmtInvoices.filter(inv => invDue(inv) !== null);
+    const paidSum = stmtInvoices.reduce((s, inv) => s + (invPaid(inv) || 0), 0);
+    const dueSum = withDue.reduce((s, inv) => s + invDue(inv), 0);
     document.getElementById('statementTotal').textContent = stmtInvoices.length ? fmt(total) : '-';
-    document.getElementById('statementPaid').textContent = defined.length ? fmt(defined.reduce((s, inv) => s + invPaid(inv), 0)) : '-';
-    document.getElementById('statementDue').textContent = defined.length ? fmt(defined.reduce((s, inv) => s + invDue(inv), 0)) : '-';
+    document.getElementById('statementPaid').textContent = stmtInvoices.length ? fmt(paidSum) : '-';
+    document.getElementById('statementDue').textContent = withDue.length ? fmt(dueSum) : '-';
     closeCustomers();
     document.getElementById('statementModal').classList.add('open');
   }
@@ -2063,9 +2190,8 @@
       '</tr>'
     ).join('');
     const total = stmtInvoices.reduce((s, inv) => s + invoiceTotal(inv), 0);
-    const defined = stmtInvoices.filter(inv => invPaid(inv) !== null);
-    const paidSum = defined.reduce((s, inv) => s + invPaid(inv), 0);
-    const dueSum = defined.reduce((s, inv) => s + invDue(inv), 0);
+    const paidSum = stmtInvoices.reduce((s, inv) => s + (invPaid(inv) || 0), 0);
+    const dueSum = stmtInvoices.filter(inv => invDue(inv) !== null).reduce((s, inv) => s + invDue(inv), 0);
     const today = new Date().toLocaleDateString('en-GB');
     const area = document.getElementById('printArea');
     area.innerHTML =
