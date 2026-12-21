@@ -1755,7 +1755,7 @@
                 '<td>' + esc(it.price ?? '') + '</td>' +
                 '<td>' +
                   (catalogNames.has(it.name)
-                    ? '<button class="btn icon gray" disabled title="موجود" data-act="hadd" data-i="' + i + '" data-j="' + j + '">موجود</button>'
+                    ? '<button class="btn icon gray" disabled title="موجود" data-act="hadd" data-i="' + i + '" data-j="' + j + '">✓</button>'
                     : !it.unit
                       ? '<button class="btn icon gray" disabled title="بلا وحدة" data-act="hadd" data-i="' + i + '" data-j="' + j + '">بلا وحدة</button>'
                       : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
@@ -1821,7 +1821,7 @@
     if(!line || !line.name || !line.unit) return;
     const list = loadItems();
     if(list.some(x => x.name === line.name)){      // option أ: never modify existing
-      if(btn){ btn.disabled = true; btn.textContent = 'موجود'; btn.title = 'موجود'; btn.classList.add('gray'); }
+      if(btn){ btn.disabled = true; btn.textContent = '✓'; btn.title = 'موجود'; btn.classList.add('gray'); }
       return;
     }
     const rec = { name: line.name, units: [{ unit: line.unit, price: String(line.price == null ? '' : line.price) }] };

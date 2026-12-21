@@ -150,7 +150,7 @@ test('+ adds new item via catalog save path', () => {
   assert.ok(btn.classList.contains('gray'));
 });
 
-test('existing catalog name renders disabled "موجود" and catalog unchanged after click', () => {
+test('existing catalog name renders disabled ✓ and catalog unchanged after click', () => {
   const dom = boot();
   const w = dom.window, d = w.document;
   const before = [{ name:'قطعة برادة', units:[{ unit:'كغ', price:'9' }] }];
@@ -158,7 +158,7 @@ test('existing catalog name renders disabled "موجود" and catalog unchanged 
   d.querySelector('button[data-act="expand"][data-i="0"]').click();
   const btn = d.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
   assert.strictEqual(btn.disabled, true);
-  assert.strictEqual(btn.textContent.trim(), 'موجود');
+  assert.strictEqual(btn.textContent.trim(), '✓');
   btn.click();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(w.eval('loadItems()'))), before, 'catalog untouched');
 });
@@ -175,7 +175,7 @@ test('empty unit renders disabled "بلا وحدة" and nothing saved', () => {
   assert.strictEqual(w.localStorage.getItem('invoice_items_v1'), null);
 });
 
-test('stale + on another open row flips to "موجود" in place and does not duplicate', () => {
+test('stale + on another open row flips to ✓ in place and does not duplicate', () => {
   const dom = boot();
   const w = dom.window, d = w.document;
   const line = { name:'قطعة برادة', unit:'كغ', qty:'50', price:'5' };
@@ -193,7 +193,7 @@ test('stale + on another open row flips to "موجود" in place and does not du
   second.click();
   assert.strictEqual(d.querySelector('button[data-act="hadd"][data-i="1"][data-j="0"]'), second, 'flipped in place, no re-render');
   assert.strictEqual(second.disabled, true);
-  assert.strictEqual(second.textContent.trim(), 'موجود');
+  assert.strictEqual(second.textContent.trim(), '✓');
   assert.strictEqual(second.title, 'موجود');
   assert.ok(second.classList.contains('gray'));
   assert.strictEqual(first.textContent.trim(), 'تمت الإضافة');
