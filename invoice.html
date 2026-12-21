@@ -423,6 +423,11 @@
     color:#333;
   }
   .history-summary b{ color:#0d6efd; }
+  .hist-detail td{ background:#f7f9fc; padding:8px 10px; }
+  .hist-items{ width:100%; border-collapse:collapse; font-size:13px; }
+  .hist-items th,.hist-items td{ border-bottom:1px solid #e3e7ec; padding:5px 8px; text-align:center; }
+  .hist-items td:first-child{ text-align:right; font-weight:bold; }
+  .hist-empty{ text-align:center; color:#888; font-size:13px; padding:6px 0; }
 
   #printArea{ display:none; }
   #printArea h2{ text-align:center; font-size:21px; margin:0 0 14px; }
@@ -1531,6 +1536,7 @@
 
   /* ============ Invoice history ============ */
   let histList = [];
+  const openHist = new Set();
 
   function loadHistory(){ return historyCache || []; }
   function invoiceTotal(inv){
@@ -1683,6 +1689,21 @@
       const d = new Date(inv.savedAt || Date.now());
       const when = d.toLocaleDateString('en-GB') + ' ' +
                    d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+      const open = openHist.has(i);
+      const items = inv.items || [];
+      const detail = items.length
+        ? '<table class="hist-items"><thead><tr><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th></th></tr></thead><tbody>' +
+            items.map((it, j) =>
+              '<tr data-j="' + j + '">' +
+                '<td>' + esc(it.name || '') + '</td>' +
+                '<td>' + esc(it.unit || '') + '</td>' +
+                '<td>' + esc(it.qty || '') + '</td>' +
+                '<td>' + esc(it.price || '') + '</td>' +
+                '<td><button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button></td>' +
+              '</tr>'
+            ).join('') +
+          '</tbody></table>'
+        : '<div class="hist-empty">لا توجد أصناف في هذه الفاتورة</div>';
       return '<tr>' +
         '<td class="num" style="text-align:center">' + esc(inv.no || '-') + '</td>' +
         '<td style="text-align:right;font-weight:bold">' + esc(inv.customer || '-') + '</td>' +
@@ -1690,11 +1711,13 @@
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
         '<td class="num" style="text-align:center;color:#666;font-size:13px">' + when + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
+          '<button class="btn icon gray" title="عرض الأصناف" data-act="expand" data-i="' + i + '">' + (open ? '▲' : '▼') + '</button> ' +
           '<button class="btn icon" title="تعديل" data-act="open" data-i="' + i + '">' + ICON.edit + '</button> ' +
           '<button class="btn icon gray" title="طباعة" data-act="print" data-i="' + i + '">' + ICON.print + '</button> ' +
           '<button class="btn icon red" title="حذف" data-act="del" data-i="' + i + '">' + ICON.del + '</button>' +
         '</td>' +
-      '</tr>';
+      '</tr>' +
+      '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="6">' + detail + '</td></tr>';
     }).join('');
     document.getElementById('historyEmpty').style.display = histList.length ? 'none' : 'block';
     const total = histList.reduce((s, inv) => s + invoiceTotal(inv), 0);
@@ -1711,6 +1734,12 @@
     if(!b) return;
     const inv = histList[+b.dataset.i];
     if(!inv) return;
+    if(b.dataset.act === 'expand'){
+      const idx = +b.dataset.i;
+      if(openHist.has(idx)) openHist.delete(idx); else openHist.add(idx);
+      renderHistory();
+      return;
+    }
     if(b.dataset.act === 'open'){
       fillForm(inv);
       currentId = inv.id;

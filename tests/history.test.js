@@ -1,0 +1,93 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const INVOICE = path.join(__dirname, '..', 'invoice.html');
+
+function boot(){
+  let html = fs.readFileSync(INVOICE, 'utf8');
+  html = html.replace(/<script src="https:[^"]*"><\/script>/, '');
+  return new JSDOM(html, { runScripts:'dangerously', url:'https://local.test/invoice.html' });
+}
+
+const SEED = [{
+  id:'inv_1', no:'1025', date:'20-12-2026', customer:'أحمد', savedAt: 1766200000000,
+  items:[
+    { name:'قطعة برادة', unit:'كغ', qty:'50', price:'5' },
+    { name:'لابتوب ايسر', unit:'قطعة', qty:'1', price:'1200' }
+  ]
+}];
+
+function seed(dom, history, items){
+  const w = dom.window;
+  w.eval('historyCache = ' + JSON.stringify(history) + '; itemsCache = ' + JSON.stringify(items || []) + '; renderHistory();');
+}
+
+test('invoice row has an expand toggle and detail row is hidden initially', () => {
+  const dom = boot();
+  seed(dom, SEED);
+  const d = dom.window.document;
+  const rows = d.querySelectorAll('#historyBody > tr');
+  assert.strictEqual(rows.length, 2); // main row + detail row
+  const toggle = rows[0].querySelector('button[data-act="expand"]');
+  assert.ok(toggle, 'main row has expand toggle');
+  assert.ok(rows[1].classList.contains('hist-detail'));
+  assert.strictEqual(rows[1].style.display, 'none');
+});
+
+test('expand toggles independently per row and collapses back', () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  seed(dom, SEED.concat([{ id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt: 1766300000000, items:[] }]));
+  const click = sel => d.querySelector(sel).click();
+  click('button[data-act="expand"][data-i="0"]');
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, '');
+  click('button[data-act="expand"][data-i="1"]');           // open second too
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="1"]').style.display, '');
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, ''); // still open
+  click('button[data-act="expand"][data-i="0"]');           // collapse first
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="0"]').style.display, 'none');
+  assert.strictEqual(d.querySelector('tr.hist-detail[data-d-i="1"]').style.display, ''); // unaffected
+  assert.strictEqual(d.querySelector('button[data-act="expand"][data-i="0"]').textContent, '▼');
+});
+
+test('detail row lists items with name, unit, qty, price and an hadd button', () => {
+  const dom = boot();
+  seed(dom, SEED);
+  const d = dom.window.document;
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const detail = d.querySelector('tr.hist-detail[data-d-i="0"]');
+  const itemRows = detail.querySelectorAll('tr[data-j]');
+  assert.strictEqual(itemRows.length, 2);
+  const first = itemRows[0];
+  assert.ok(first.textContent.includes('قطعة برادة'));
+  assert.ok(first.textContent.includes('كغ'));
+  assert.ok(first.textContent.includes('50'));
+  assert.ok(first.textContent.includes('5'));
+  const btn = first.querySelector('button[data-act="hadd"][data-i="0"][data-j="0"]');
+  assert.ok(btn, 'hadd button present with data-i/data-j');
+  assert.strictEqual(btn.title, 'إضافة لقائمة الأصناف');
+});
+
+test('invoice with zero items shows empty message and no hadd buttons', () => {
+  const dom = boot();
+  seed(dom, [{ id:'inv_2', no:'1026', date:'21-12-2026', customer:'خالد', savedAt: 1766300000000, items:[] }]);
+  const d = dom.window.document;
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const detail = d.querySelector('tr.hist-detail[data-d-i="0"]');
+  assert.ok(detail.textContent.includes('لا توجد أصناف في هذه الفاتورة'));
+  assert.strictEqual(detail.querySelectorAll('button[data-act="hadd"]').length, 0);
+});
+
+test('detail row escapes item names', () => {
+  const dom = boot();
+  seed(dom, [{ id:'inv_3', no:'1027', date:'22-12-2026', customer:'<img src=x>', savedAt: 1766400000000,
+    items:[{ name:'<b>صنف</b>', unit:'كغ', qty:'1', price:'2' }] }]);
+  const d = dom.window.document;
+  d.querySelector('button[data-act="expand"][data-i="0"]').click();
+  const detail = d.querySelector('tr.hist-detail[data-d-i="0"]');
+  assert.strictEqual(detail.querySelector('td img'), null, 'no element created from name');
+  assert.ok(detail.textContent.includes('<b>صنف</b>'), 'markup shows as literal text');
+});
