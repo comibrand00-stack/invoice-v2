@@ -423,6 +423,11 @@
     color:#333;
   }
   .history-summary b{ color:#0d6efd; }
+  .hist-detail td{ background:#f7f9fc; padding:8px 10px; }
+  .hist-items{ width:100%; border-collapse:collapse; font-size:13px; }
+  .hist-items th,.hist-items td{ border-bottom:1px solid #e3e7ec; padding:5px 8px; text-align:center; }
+  .hist-items td:first-child{ text-align:right; font-weight:bold; }
+  .hist-empty{ text-align:center; color:#888; font-size:13px; padding:6px 0; }
 
   #printArea{ display:none; }
   #printArea h2{ text-align:center; font-size:21px; margin:0 0 14px; }
@@ -491,7 +496,7 @@
     </svg>
     <h1>برنامج الفاتورة</h1>
     <p>سجّل الدخول للمتابعة</p>
-    <div class="ver">الإصدار: <span id="ver">x20261220j</span></div>
+    <div class="ver">الإصدار: <span id="ver">x20261221a</span></div>
     <select id="projSel" onchange="onProjChange()"></select>
     <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
     <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
@@ -1531,6 +1536,8 @@
 
   /* ============ Invoice history ============ */
   let histList = [];
+  const openHist = new Set();
+  const histKey = (inv, i) => (inv.id !== undefined && inv.id !== null) ? inv.id : i;
 
   function loadHistory(){ return historyCache || []; }
   function invoiceTotal(inv){
@@ -1678,11 +1685,33 @@
   }
   function renderHistory(){
     histList = loadHistory().slice().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    const catalogNames = new Set(loadItems().map(x => x.name));
     const body = document.getElementById('historyBody');
     body.innerHTML = histList.map((inv, i) => {
       const d = new Date(inv.savedAt || Date.now());
       const when = d.toLocaleDateString('en-GB') + ' ' +
                    d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+      const open = openHist.has(histKey(inv, i));
+      const items = inv.items || [];
+      const detail = items.length
+        ? '<table class="hist-items"><thead><tr><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th></th></tr></thead><tbody>' +
+            items.map((it, j) =>
+              '<tr data-j="' + j + '">' +
+                '<td>' + esc(it.name || '') + '</td>' +
+                '<td>' + esc(it.unit || '') + '</td>' +
+                '<td>' + esc(it.qty ?? '') + '</td>' +
+                '<td>' + esc(it.price ?? '') + '</td>' +
+                '<td>' +
+                  (catalogNames.has(it.name)
+                    ? '<button class="btn icon gray" disabled title="موجود" data-act="hadd" data-i="' + i + '" data-j="' + j + '">موجود</button>'
+                    : !it.unit
+                      ? '<button class="btn icon gray" disabled title="بلا وحدة" data-act="hadd" data-i="' + i + '" data-j="' + j + '">بلا وحدة</button>'
+                      : '<button class="btn icon" title="إضافة لقائمة الأصناف" data-act="hadd" data-i="' + i + '" data-j="' + j + '">' + ICON.add + '</button>') +
+                '</td>' +
+              '</tr>'
+            ).join('') +
+          '</tbody></table>'
+        : '<div class="hist-empty">لا توجد أصناف في هذه الفاتورة</div>';
       return '<tr>' +
         '<td class="num" style="text-align:center">' + esc(inv.no || '-') + '</td>' +
         '<td style="text-align:right;font-weight:bold">' + esc(inv.customer || '-') + '</td>' +
@@ -1690,11 +1719,13 @@
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
         '<td class="num" style="text-align:center;color:#666;font-size:13px">' + when + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
+          '<button class="btn icon gray" title="عرض الأصناف" data-act="expand" data-i="' + i + '">' + (open ? '▲' : '▼') + '</button> ' +
           '<button class="btn icon" title="تعديل" data-act="open" data-i="' + i + '">' + ICON.edit + '</button> ' +
           '<button class="btn icon gray" title="طباعة" data-act="print" data-i="' + i + '">' + ICON.print + '</button> ' +
           '<button class="btn icon red" title="حذف" data-act="del" data-i="' + i + '">' + ICON.del + '</button>' +
         '</td>' +
-      '</tr>';
+      '</tr>' +
+      '<tr class="hist-detail" data-d-i="' + i + '" style="display:' + (open ? '' : 'none') + '"><td colspan="6">' + detail + '</td></tr>';
     }).join('');
     document.getElementById('historyEmpty').style.display = histList.length ? 'none' : 'block';
     const total = histList.reduce((s, inv) => s + invoiceTotal(inv), 0);
@@ -1711,6 +1742,12 @@
     if(!b) return;
     const inv = histList[+b.dataset.i];
     if(!inv) return;
+    if(b.dataset.act === 'expand'){
+      const key = histKey(inv, +b.dataset.i);
+      if(openHist.has(key)) openHist.delete(key); else openHist.add(key);
+      renderHistory();
+      return;
+    }
     if(b.dataset.act === 'open'){
       fillForm(inv);
       currentId = inv.id;
@@ -1722,8 +1759,25 @@
       setTimeout(() => window.print(), 200);
     } else if(b.dataset.act === 'del'){
       if(confirm('حذف هذه الفاتورة من السجل؟')){ deleteInvoice(inv.id); renderHistory(); }
+    } else if(b.dataset.act === 'hadd'){
+      historyAddItem(+b.dataset.i, +b.dataset.j, b);
     }
   });
+
+  function historyAddItem(i, j, btn){
+    const line = (histList[i] || {}).items ? histList[i].items[j] : null;
+    if(!line || !line.name || !line.unit) return;
+    const list = loadItems();
+    if(list.some(x => x.name === line.name)){      // option أ: never modify existing
+      if(btn){ btn.disabled = true; btn.textContent = 'موجود'; btn.title = 'موجود'; btn.classList.add('gray'); }
+      return;
+    }
+    const rec = { name: line.name, units: [{ unit: line.unit, price: String(line.price == null ? '' : line.price) }] };
+    itemsCache = list.concat([rec]);
+    writeLS(ITEMS_KEY, itemsCache);
+    rowUpsert('items', rec);
+    if(btn){ btn.disabled = true; btn.textContent = 'تمت الإضافة'; btn.title = 'تمت الإضافة'; btn.classList.add('gray'); }
+  }
 
   /* ============ Customers & statements ============ */
   let custList = [];
