@@ -60,3 +60,114 @@ test('saveSettings and saveZoom each trigger a push', () => {
   assert.strictEqual(w.eval('window.__calls.length'), 2);
   assert.ok(w.eval('window.__calls.every(c => c[0] === "app_settings" && c[1].key === "display_prefs_v1")'));
 });
+
+function stubSB(w, row){ // row: {value, updated_at} | null | 'error'
+  w.eval(`SB_READY = true; OFFLINE_MODE = false;
+    window.__pushes = [];
+    sb = { from: (t) => ({ select: (c) => ({ eq: (k, v) => ({
+      maybeSingle: () => Promise.resolve(${row === 'error'
+        ? '{ data:null, error:{ message:"relation app_settings does not exist" } }'
+        : row === null
+        ? '{ data:null, error:null }'
+        : `{ data:${JSON.stringify(row)}, error:null }`})
+    })}) }) };`);
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+test('remote newer than local: applied, persisted, controls synced', async () => {
+  const dom = boot();
+  const w = dom.window, d = w.document;
+  w.eval('window.__pushes = []; rowUpsert = (t, r) => window.__pushes.push([t, r]);');
+  w.eval("localStorage.setItem('invoice_prefs_at_v1', '1000');");
+  stubSB(w, { value:{ font:'Tahoma', tableFont:18, rows:25, rowHeight:30, zoom:120, localAt:9999 }, updated_at: 9999 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('SETTINGS.font'), 'Tahoma');
+  assert.strictEqual(w.eval('ZOOM'), 120);
+  assert.strictEqual(w.localStorage.getItem('invoice_prefs_at_v1'), '9999');
+  assert.strictEqual(d.getElementById('setFont').value, 'Tahoma');
+  assert.strictEqual(d.getElementById('zoomVal').textContent, '120%');
+  assert.ok(d.documentElement.style.getPropertyValue('--app-font').includes('Tahoma'));
+  assert.strictEqual(w.eval('window.__pushes.length'), 0, 'no push when remote wins');
+});
+
+test('remote older than local: local kept and pushed', async () => {
+  const dom = boot();
+  const w = dom.window;
+  w.eval('window.__pushes = []; rowUpsert = (t, r) => window.__pushes.push([t, r]);');
+  w.eval("SETTINGS.font='Calibri'; localStorage.setItem('invoice_prefs_at_v1', '50000'); saveSettings(); window.__pushes = [];");
+  stubSB(w, { value:{ font:'Arial', tableFont:14.5, rows:34, rowHeight:25, zoom:100, localAt:1000 }, updated_at: 1000 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('SETTINGS.font'), 'Calibri', 'local wins');
+  assert.strictEqual(w.eval('window.__pushes.length'), 1, 'local pushed');
+  assert.strictEqual(w.eval('window.__pushes[0][0]'), 'app_settings');
+});
+
+test('no remote row: local pushed', async () => {
+  const dom = boot();
+  const w = dom.window;
+  w.eval('window.__pushes = []; rowUpsert = (t, r) => window.__pushes.push([t, r]);');
+  stubSB(w, null);
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('window.__pushes.length'), 1);
+  assert.strictEqual(w.eval('window.__pushes[0][1].key'), 'display_prefs_v1');
+});
+
+test('pull error falls back to local silently', async () => {
+  const dom = boot();
+  const w = dom.window;
+  w.eval("SETTINGS.font='Georgia';");
+  stubSB(w, 'error');
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('SETTINGS.font'), 'Georgia', 'local untouched');
+});
+
+test('garbage remote values are clamped, never crash', async () => {
+  const dom = boot();
+  const w = dom.window;
+  w.eval('localStorage.setItem("invoice_prefs_at_v1", "0");');
+  stubSB(w, { value:{ font:'Comic Sans', tableFont:999, rows:'abc', rowHeight:-5, zoom:5000, localAt:1 }, updated_at: 1 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('SETTINGS.font'), 'Arial');
+  assert.strictEqual(w.eval('SETTINGS.tableFont'), 20);
+  assert.strictEqual(w.eval('SETTINGS.rows'), 34);
+  assert.strictEqual(w.eval('SETTINGS.rowHeight'), 20);
+  assert.strictEqual(w.eval('ZOOM'), 150);
+});
+
+test('apply writes only settings keys, no catalog/invoice mutation', async () => {
+  const dom = boot();
+  const w = dom.window;
+  const lsBefore = { items: w.localStorage.getItem('invoice_items_v1'),
+                     hist: w.localStorage.getItem('invoice_history_v1'),
+                     cust: w.localStorage.getItem('invoice_customers_v1') };
+  w.eval('window.__del = []; rowDelete = (...a) => window.__del.push(a);');
+  w.eval('localStorage.setItem("invoice_prefs_at_v1", "0");');
+  stubSB(w, { value:{ font:'Tahoma', tableFont:15, rows:16, rowHeight:21, zoom:80, localAt:1 }, updated_at: 1 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.deepStrictEqual([w.localStorage.getItem('invoice_items_v1'),
+    w.localStorage.getItem('invoice_history_v1'),
+    w.localStorage.getItem('invoice_customers_v1')], [lsBefore.items, lsBefore.hist, lsBefore.cust]);
+  assert.strictEqual(w.eval('window.__del.length'), 0, 'rowDelete never called');
+});
+
+test('remote rows change triggers rebuildRows exactly when rows differ', async () => {
+  const dom = boot();
+  const w = dom.window;
+  w.eval('localStorage.setItem("invoice_prefs_at_v1", "0"); rebuildRows();');
+  w.eval('window.__rebuilt = 0; const _rb = rebuildRows; rebuildRows = () => { window.__rebuilt++; _rb(); };');
+  stubSB(w, { value:{ font:'Arial', tableFont:14.5, rows:34, rowHeight:25, zoom:100, localAt:1 }, updated_at: 1 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('window.__rebuilt'), 0, 'same rows → no rebuild');
+  w.eval('localStorage.setItem("invoice_prefs_at_v1", "0");');
+  stubSB(w, { value:{ font:'Arial', tableFont:14.5, rows:20, rowHeight:25, zoom:100, localAt:2 }, updated_at: 2 });
+  await w.eval('pullDisplayPrefs()');
+  await tick();
+  assert.strictEqual(w.eval('window.__rebuilt'), 1, 'different rows → exactly one rebuild');
+});
