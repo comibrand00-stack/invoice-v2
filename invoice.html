@@ -775,8 +775,14 @@
     };
     ROWS = SETTINGS.rows;
   }
-  function saveSettings(){ writeLS(SETTINGS_KEY, SETTINGS); }
+  function saveSettings(){
+    writeLS(SETTINGS_KEY, SETTINGS);
+    pushDisplayPrefs();
+  }
   const ZOOM_KEY = 'invoice_zoom_v1';
+  const PREFS_TABLE = 'app_settings';
+  const PREFS_KEY = 'display_prefs_v1';
+  const PREFS_AT_LS = 'invoice_prefs_at_v1';
   let ZOOM = 100;
   function clampZoom(v){
     const n = parseFloat(v);
@@ -784,7 +790,21 @@
     return Math.min(150, Math.max(70, Math.round(n / 10) * 10));
   }
   function loadZoom(){ ZOOM = clampZoom(readLS(ZOOM_KEY, 100)); }
-  function saveZoom(){ writeLS(ZOOM_KEY, ZOOM); }
+  function saveZoom(){
+    writeLS(ZOOM_KEY, ZOOM);
+    pushDisplayPrefs();
+  }
+  function buildDisplayPrefs(){
+    return {
+      font: SETTINGS.font, tableFont: SETTINGS.tableFont, rows: SETTINGS.rows,
+      rowHeight: SETTINGS.rowHeight, zoom: ZOOM, localAt: Date.now()
+    };
+  }
+  function pushDisplayPrefs(){
+    const value = buildDisplayPrefs();
+    localStorage.setItem(PREFS_AT_LS, String(value.localAt));
+    rowUpsert(PREFS_TABLE, { key: PREFS_KEY, value: value, updated_at: value.localAt });
+  }
   function applyZoom(){
     const el = document.getElementById('pages');
     if(el) el.style.zoom = String(ZOOM / 100);
