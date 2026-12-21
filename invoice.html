@@ -9,12 +9,15 @@
   :root{
     --line:#000;
     --pad:6px;
+    --app-font:"Arial","Helvetica Neue",Helvetica,sans-serif;
+    --table-font:14.5px;
+    --row-height:25px;
   }
   *{ box-sizing:border-box; }
   html,body{
     margin:0;
     padding:0;
-    font-family:"Arial","Helvetica Neue",Helvetica,sans-serif;
+    font-family:var(--app-font);
     color:#000;
     background:#e9e9e9;
   }
@@ -76,6 +79,45 @@
   }
   .fab:hover{ background:#0b5ed7; transform:translateY(-2px); }
   .fab svg{ width:26px; height:26px; display:block; }
+
+  #zoomCtl{
+    position:fixed;
+    left:20px;
+    bottom:84px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    z-index:30;
+  }
+  #zoomCtl button{
+    width:40px;
+    height:40px;
+    padding:0;
+    border:0;
+    border-radius:50%;
+    background:#0d6efd;
+    color:#fff;
+    font-size:22px;
+    line-height:1;
+    cursor:pointer;
+    box-shadow:0 6px 16px rgba(13,110,253,.4);
+    transition:background .15s;
+  }
+  #zoomCtl button:hover{ background:#0b5ed7; }
+  #zoomCtl button:disabled{ background:#9db8e8; cursor:default; box-shadow:none; }
+  #zoomVal{
+    background:#fff;
+    border:1px solid #ccc;
+    border-radius:12px;
+    padding:3px 8px;
+    font-size:13px;
+    font-weight:bold;
+    color:#333;
+    min-width:52px;
+    text-align:center;
+    direction:ltr;
+    box-shadow:0 2px 6px rgba(0,0,0,.15);
+  }
 
   .sheet{
     position:relative;
@@ -144,13 +186,13 @@
   table{
     width:100%;
     border-collapse:collapse;
-    font-size:14.5px;
+    font-size:var(--table-font);
     table-layout:fixed;
   }
   th,td{
     border:1px solid var(--line);
     padding:3px 5px;
-    height:25px;
+    height:var(--row-height);
     text-align:center;
     vertical-align:middle;
     overflow:hidden;
@@ -161,13 +203,13 @@
   }
   td[contenteditable]{ cursor:text; }
   td[contenteditable]:focus{ outline:2px solid #0d6efd; outline-offset:-2px; }
-  tbody td.col-name, tbody td.col-unit, tbody td.col-qty, tbody td.col-price, tbody td.col-value{ font-size:17px; }
-  .items-body td{ height:27px; padding:1px 5px; }
+  tbody td.col-name, tbody td.col-unit, tbody td.col-qty, tbody td.col-price, tbody td.col-value{ font-size:calc(var(--table-font) + 2.5px); }
+  .items-body td{ height:calc(var(--row-height) + 2px); padding:1px 5px; }
   .col-m{ width:5%; }
   .col-name{ width:42%; text-align:right; }
   th.col-name{ text-align:center; }
   td.col-name{ font-weight:bold; color:#000; }
-  #customer{ font-weight:bold; font-size:17px; }
+  #customer{ font-weight:bold; font-size:calc(var(--table-font) + 2.5px); }
   .col-unit{ width:12%; }
   .col-qty{ width:12%; }
   .col-price{ width:14%; }
@@ -178,12 +220,12 @@
   .num{ direction:ltr; }
 
   tfoot td{
-    height:28px;
+    height:calc(var(--row-height) + 3px);
     font-weight:bold;
     background:#fafafa;
   }
-  .foot-label{ text-align:center; font-family:"Arial","Helvetica Neue",Helvetica,sans-serif; font-size:18px; }
-  .foot-total{ font-size:15px; }
+  .foot-label{ text-align:center; font-family:var(--app-font); font-size:calc(var(--table-font) + 3.5px); }
+  .foot-total{ font-size:calc(var(--table-font) + 0.5px); }
 
   input.plain{
     flex:1;
@@ -191,7 +233,7 @@
     border:0;
     border-bottom:1px dotted #999;
     font-family:inherit;
-    font-size:14.5px;
+    font-size:var(--table-font);
     background:transparent;
     text-align:center;
     outline:none;
@@ -301,7 +343,7 @@
   .modal-body table{
     width:100%;
     border-collapse:collapse;
-    font-size:14px;
+    font-size:calc(var(--table-font) - 0.5px);
     table-layout:auto;
   }
   .modal-body th,
@@ -342,6 +384,32 @@
   }
   .btn.icon svg{ width:15px; height:15px; display:block; }
   .empty-msg{ text-align:center; color:#888; padding:16px; }
+  .set-group{
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:6px 10px;
+    align-items:center;
+    margin-bottom:16px;
+  }
+  .set-group label{ grid-column:1 / -1; font-weight:bold; }
+  .set-group select{
+    grid-column:1 / -1;
+    width:100%;
+    padding:7px 10px;
+    border:1px solid #ccc;
+    border-radius:6px;
+    font-family:inherit;
+    font-size:15px;
+    background:#fff;
+  }
+  .set-group input[type=range]{ width:100%; min-width:0; accent-color:#0d6efd; }
+  .set-group span{
+    min-width:44px;
+    text-align:center;
+    font-weight:bold;
+    color:#0d6efd;
+    direction:ltr;
+  }
   .history-summary{
     display:flex;
     justify-content:space-between;
@@ -359,7 +427,7 @@
   #printArea{ display:none; }
   #printArea h2{ text-align:center; font-size:21px; margin:0 0 14px; }
   #printArea .sub{ text-align:center; color:#555; margin:0 0 14px; font-size:14px; }
-  #printArea table{ width:100%; border-collapse:collapse; font-size:14px; }
+  #printArea table{ width:100%; border-collapse:collapse; font-size:calc(var(--table-font) - 0.5px); }
   #printArea th,
   #printArea td{ border:1px solid #000; padding:7px; text-align:center; }
   #printArea thead th{ background:#f2f2f2; }
@@ -368,7 +436,7 @@
   @page{ size:A4; margin:0.15in 0.15in 0.15in 0.15in; }
   @media print{
     html,body{ background:#fff; }
-    .toolbar,.modal,.suggest,.page-del,.fab{ display:none !important; }
+    .toolbar,.modal,.suggest,.page-del,.fab,#zoomCtl{ display:none !important; }
     body.printing #pages{ display:none !important; }
     body.printing #printArea{ display:block !important; }
     .sheet{
@@ -384,6 +452,7 @@
       page-break-after:auto;
       break-after:auto;
     }
+    #pages{ zoom:1 !important; }
   }
   .login{ position:fixed; inset:0; background:#eef1f5; display:none; align-items:center; justify-content:center; z-index:1000; }
   .login.open{ display:flex; }
@@ -422,7 +491,7 @@
     </svg>
     <h1>برنامج الفاتورة</h1>
     <p>سجّل الدخول للمتابعة</p>
-    <div class="ver">الإصدار: <span id="ver">x20261124i</span></div>
+    <div class="ver">الإصدار: <span id="ver">x20261220j</span></div>
     <select id="projSel" onchange="onProjChange()"></select>
     <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
     <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
@@ -460,12 +529,21 @@
     <button class="ghost danger" title="خروج" aria-label="خروج" onclick="doLogout()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
     </button>
+    <button title="الإعدادات" aria-label="الإعدادات" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
   </div>
 </div>
 
 <button class="fab" title="إضافة صفحة" aria-label="إضافة صفحة" onclick="addPage()">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
 </button>
+
+<div id="zoomCtl">
+  <button id="zoomOut" title="تصغير" aria-label="تصغير" onclick="zoomBy(-10)">−</button>
+  <span id="zoomVal">100%</span>
+  <button id="zoomIn" title="تكبير" aria-label="تكبير" onclick="zoomBy(10)">+</button>
+</div>
 
 <div id="pages"></div>
 
@@ -635,11 +713,93 @@
   </div>
 </div>
 
+<div class="modal" id="settingsModal">
+  <div class="modal-box" style="width:min(480px,92vw)">
+    <div class="modal-head">
+      <span>الإعدادات</span>
+      <button class="x" onclick="closeSettings()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="set-group">
+        <label for="setFont">الخط</label>
+        <select id="setFont"></select>
+      </div>
+      <div class="set-group">
+        <label for="setSize">حجم خط الجدول</label>
+        <input type="range" id="setSize" min="12" max="20" step="0.5">
+        <span id="setSizeVal">-</span>
+      </div>
+      <div class="set-group">
+        <label for="setRows">عدد الصفوف في الصفحة</label>
+        <input type="range" id="setRows" min="15" max="50" step="1">
+        <span id="setRowsVal">-</span>
+      </div>
+      <div class="set-group">
+        <label for="setHeight">ارتفاع الصف</label>
+        <input type="range" id="setHeight" min="20" max="40" step="1">
+        <span id="setHeightVal">-</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn gray" onclick="closeSettings()">إغلاق</button>
+      <button class="btn red" id="resetSettings">استعادة الافتراضية</button>
+    </div>
+  </div>
+</div>
+
 <div id="printArea"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const ROWS = 34;
+  const SETTINGS_KEY = 'invoice_settings_v1';
+  const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25 };
+  const FONT_OPTIONS = ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia'];
+  let SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+  let ROWS = SETTINGS_DEFAULTS.rows;
+  function clampNum(v, min, max, dflt){
+    const n = parseFloat(v);
+    return isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
+  }
+  function loadSettings(){
+    const s = readLS(SETTINGS_KEY, {});
+    SETTINGS = {
+      font: FONT_OPTIONS.includes(s.font) ? s.font : SETTINGS_DEFAULTS.font,
+      tableFont: clampNum(s.tableFont, 12, 20, SETTINGS_DEFAULTS.tableFont),
+      rows: Math.round(clampNum(s.rows, 15, 50, SETTINGS_DEFAULTS.rows)),
+      rowHeight: Math.round(clampNum(s.rowHeight, 20, 40, SETTINGS_DEFAULTS.rowHeight))
+    };
+    ROWS = SETTINGS.rows;
+  }
+  function saveSettings(){ writeLS(SETTINGS_KEY, SETTINGS); }
+  const ZOOM_KEY = 'invoice_zoom_v1';
+  let ZOOM = 100;
+  function clampZoom(v){
+    const n = parseFloat(v);
+    if(!isFinite(n)) return 100;
+    return Math.min(150, Math.max(70, Math.round(n / 10) * 10));
+  }
+  function loadZoom(){ ZOOM = clampZoom(readLS(ZOOM_KEY, 100)); }
+  function saveZoom(){ writeLS(ZOOM_KEY, ZOOM); }
+  function applyZoom(){
+    const el = document.getElementById('pages');
+    if(el) el.style.zoom = String(ZOOM / 100);
+  }
+  function renderZoom(){
+    const val = document.getElementById('zoomVal');
+    if(val) val.textContent = ZOOM + '%';
+    const out = document.getElementById('zoomOut');
+    const inn = document.getElementById('zoomIn');
+    if(out) out.disabled = ZOOM <= 70;
+    if(inn) inn.disabled = ZOOM >= 150;
+  }
+  function zoomBy(delta){
+    const z = clampZoom(ZOOM + delta);
+    if(z === ZOOM) return;
+    ZOOM = z;
+    applyZoom();
+    saveZoom();
+    renderZoom();
+  }
   const ITEMS_KEY = 'invoice_items_v1';
   const HISTORY_KEY = 'invoice_history_v1';
   const CUSTOMERS_KEY = 'invoice_customers_v1';
@@ -1152,6 +1312,80 @@
   function closeItems(){
     document.getElementById('itemsModal').classList.remove('open');
   }
+
+  /* ============ Settings modal ============ */
+  let rowsRebuildTimer = null;
+  let lastRebuiltRows = null;
+
+  function applySettings(){
+    const st = document.documentElement.style;
+    st.setProperty('--app-font', '"' + SETTINGS.font + '","Helvetica Neue",Helvetica,sans-serif');
+    st.setProperty('--table-font', SETTINGS.tableFont + 'px');
+    st.setProperty('--row-height', SETTINGS.rowHeight + 'px');
+    ROWS = SETTINGS.rows;
+  }
+
+  // Reuse fillForm's redistribution: it re-collects the invoice, rebuilds
+  // pages at the current ROWS, refills rows in order and resyncs headers,
+  // numbering, totals and the draft — nothing is lost.
+  function rebuildRows(){
+    fillForm(collectInvoice());
+    lastRebuiltRows = ROWS;
+  }
+
+  function syncSettingsControls(){
+    document.getElementById('setFont').value = SETTINGS.font;
+    document.getElementById('setSize').value = SETTINGS.tableFont;
+    document.getElementById('setSizeVal').textContent = SETTINGS.tableFont;
+    document.getElementById('setRows').value = SETTINGS.rows;
+    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
+    document.getElementById('setHeight').value = SETTINGS.rowHeight;
+    document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+  }
+
+  function openSettings(){
+    syncSettingsControls();
+    document.getElementById('settingsModal').classList.add('open');
+  }
+  function closeSettings(){
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+  document.getElementById('setFont').innerHTML =
+    FONT_OPTIONS.map(f => '<option value="' + f + '">' + f + '</option>').join('');
+
+  function bindSettingsInput(id, key, transform){
+    document.getElementById(id).addEventListener('input', e => {
+      SETTINGS[key] = transform(e.target.value);
+      const lbl = document.getElementById(id + 'Val');
+      if(lbl) lbl.textContent = SETTINGS[key];
+      applySettings();
+      saveSettings();
+    });
+  }
+  bindSettingsInput('setFont', 'font', v => FONT_OPTIONS.includes(v) ? v : SETTINGS_DEFAULTS.font);
+  bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
+  bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
+
+  document.getElementById('setRows').addEventListener('input', e => {
+    SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
+    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
+    applySettings();
+    saveSettings();
+    if(SETTINGS.rows === lastRebuiltRows) return;
+    clearTimeout(rowsRebuildTimer);
+    rowsRebuildTimer = setTimeout(() => {
+      if(SETTINGS.rows === lastRebuiltRows) return;
+      rebuildRows();
+    }, 250);
+  });
+
+  document.getElementById('resetSettings').addEventListener('click', () => {
+    SETTINGS = Object.assign({}, SETTINGS_DEFAULTS);
+    syncSettingsControls();
+    applySettings();
+    saveSettings();
+    if(SETTINGS.rows !== lastRebuiltRows) rebuildRows();
+  });
   function setSort(field){
     if(sortField === field) sortDir = -sortDir;
     else { sortField = field; sortDir = 1; }
@@ -2059,6 +2293,12 @@
     location.reload();
   }
   (async function(){
+    loadSettings();
+    applySettings();
+    lastRebuiltRows = ROWS;
+    loadZoom();
+    applyZoom();
+    renderZoom();
     fillProjSel();
     if(OFFLINE_MODE){
       startApp(true);
