@@ -327,16 +327,6 @@
   }
   .item-form input[type=text]{ margin-bottom:0; }
   .item-form .btn{ height:36px; white-space:nowrap; }
-  .unit-row{
-    display:grid;
-    grid-template-columns:1fr 1fr auto;
-    gap:8px;
-    align-items:center;
-    margin-bottom:6px;
-  }
-  .unit-row input[type=text]{ margin-bottom:0; }
-  .u-chip{ display:inline-block; background:#eef4ff; border:1px solid #cfe0ff; color:#0d6efd;
-    border-radius:10px; padding:1px 8px; margin:2px 3px; font-size:13px; white-space:nowrap; }
   .sortable{ cursor:pointer; user-select:none; white-space:nowrap; }
   .sortable:hover{ background:#e7f0ff; }
   .arrow{ color:#0d6efd; font-size:12px; }
@@ -1412,6 +1402,7 @@
     document.getElementById('setRowsVal').textContent = SETTINGS.rows;
     document.getElementById('setHeight').value = SETTINGS.rowHeight;
     document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+    renderUnitChips();
   }
 
   function openSettings(){
@@ -1496,25 +1487,15 @@
     else { sortField = field; sortDir = 1; }
     renderItems();
   }
-  function unitsText(it){
-    const us = (it.units || []).filter(u => u.unit || u.price);
-    if(!us.length) return '<span style="color:#999">-</span>';
-    return us.map(u =>
-      '<span class="u-chip">' + esc(u.unit || '-') + (u.price !== '' && u.price != null ? ' : ' + esc(u.price) : '') + '</span>'
-    ).join('');
-  }
   function renderItems(){
     const q = (document.getElementById('itemsSearch').value || '').trim();
-    modalList = loadItems().filter(it =>
-      !q || it.name.includes(q) || (it.units || []).some(u => (u.unit || '').includes(q))
-    );
+    modalList = loadItems().filter(it => !q || it.name.includes(q));
     modalList.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar') * sortDir);
     document.getElementById('s-name').textContent = sortDir > 0 ? '▲' : '▼';
     const body = document.getElementById('itemsListBody');
     body.innerHTML = modalList.map((it, i) =>
       '<tr>' +
         '<td style="text-align:right;font-weight:bold">' + esc(it.name) + '</td>' +
-        '<td style="text-align:center">' + unitsText(it) + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
           '<button class="btn icon" title="إضافة للفاتورة" data-act="add" data-i="' + i + '">' + ICON.add + '</button> ' +
           '<button class="btn icon gray" title="تعديل" data-act="edit" data-i="' + i + '">' + ICON.edit + '</button> ' +
@@ -2115,7 +2096,7 @@
       const items = loadItems()
         .filter(it => !q || it.name.includes(q))
         .slice(0, 10)
-        .map(it => ({ label:it.name, meta:(it.units || []).map(u => u.unit).filter(Boolean).join(' ، ') }));
+        .map(it => ({ label:it.name }));
       renderSuggest(el, items, sug => {
         const tr = el.closest('tr');
         tr.cells[4].textContent = sug.label;
