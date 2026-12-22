@@ -16,7 +16,23 @@ test('settings modal has an export backup button', () => {
   const dom = boot(); const d = dom.window.document;
   const btn = d.getElementById('exportBackup');
   assert.ok(btn, '#exportBackup exists');
-  assert.strictEqual(btn.textContent.trim(), 'تصدير نسخة احتياطية');
+  assert.strictEqual(btn.textContent.trim(), '↓');
+  assert.strictEqual(btn.title, 'تصدير نسخة احتياطية');
+});
+
+test('settings action buttons use symbols with Arabic tooltips', () => {
+  const dom = boot(); const d = dom.window.document;
+  const expect = (sel, text, title) => {
+    const b = d.querySelector(sel);
+    assert.ok(b, sel + ' exists');
+    assert.strictEqual(b.textContent.trim(), text, sel + ' symbol');
+    assert.strictEqual(b.title, title, sel + ' tooltip');
+    assert.strictEqual(b.getAttribute('aria-label'), title, sel + ' aria-label');
+  };
+  expect('#settingsClose', '×', 'إغلاق');
+  expect('#exportBackup', '↓', 'تصدير نسخة احتياطية');
+  expect('#restoreBackup', '↑', 'استعادة من نسخة احتياطية');
+  expect('#resetSettings', '↺', 'استعادة الافتراضية');
 });
 
 test('buildBackup contains every stored data key with version and timestamp', () => {
@@ -63,7 +79,7 @@ test('restore controls exist in the settings modal', () => {
   const dom = boot(); const d = dom.window.document;
   assert.ok(d.getElementById('restoreFile'), 'hidden file input exists');
   assert.strictEqual(d.getElementById('restoreFile').type, 'file');
-  assert.strictEqual(d.getElementById('restoreBackup').textContent.trim(), 'استعادة من نسخة احتياطية');
+  assert.strictEqual(d.getElementById('restoreBackup').textContent.trim(), '↑');
 });
 
 test('parseBackup rejects files that are not app backups', () => {
