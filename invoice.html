@@ -785,11 +785,11 @@
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn gray" onclick="closeSettings()">إغلاق</button>
-      <button class="btn gray" id="exportBackup" onclick="exportBackup()">تصدير نسخة احتياطية</button>
+      <button class="btn gray" id="settingsClose" title="إغلاق" aria-label="إغلاق" onclick="closeSettings()">×</button>
+      <button class="btn gray" id="exportBackup" title="تصدير نسخة احتياطية" aria-label="تصدير نسخة احتياطية" onclick="exportBackup()">↓</button>
       <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="onRestoreFile(this)">
-      <button class="btn gray" id="restoreBackup" onclick="document.getElementById('restoreFile').click()">استعادة من نسخة احتياطية</button>
-      <button class="btn red" id="resetSettings">استعادة الافتراضية</button>
+      <button class="btn gray" id="restoreBackup" title="استعادة من نسخة احتياطية" aria-label="استعادة من نسخة احتياطية" onclick="document.getElementById('restoreFile').click()">↑</button>
+      <button class="btn red" id="resetSettings" title="استعادة الافتراضية" aria-label="استعادة الافتراضية">↺</button>
     </div>
   </div>
 </div>
@@ -832,7 +832,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261222c';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222d';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
