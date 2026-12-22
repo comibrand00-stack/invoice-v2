@@ -42,8 +42,7 @@ test('settings modal has the three sections with exact control ranges', () => {
   assert.ok(d.getElementById('resetSettings'), 'reset button exists');
 });
 
-test('openSettings opens the modal with current settings filled in', () => {
-  const dom = boot();
+test('openSettings opens the modal with current settings filled in', () => {  const dom = boot();
   const w = dom.window, d = w.document;
   w.eval("SETTINGS.font = 'Tahoma'; SETTINGS.tableFont = 16; SETTINGS.rows = 20; SETTINGS.rowHeight = 30;");
   w.eval('openSettings()');
@@ -54,4 +53,22 @@ test('openSettings opens the modal with current settings filled in', () => {
   assert.strictEqual(d.getElementById('setHeightVal').textContent, '30');
   w.eval('closeSettings()');
   assert.ok(!d.getElementById('settingsModal').classList.contains('open'));
+});
+
+test('settings are grouped into collapsible sections', () => {
+  const dom = boot(); const w = dom.window, d = w.document;
+  w.eval('openSettings()');
+  const disp = d.getElementById('secDisplay'), units = d.getElementById('secUnits');
+  assert.ok(disp && units, 'both section bodies exist');
+  assert.strictEqual(d.querySelector('[data-sec="display"] .set-sec-head span').textContent, 'إعدادات العرض');
+  assert.strictEqual(d.querySelector('[data-sec="units"] .set-sec-head span').textContent, 'الوحدات');
+  assert.strictEqual(disp.style.display, '', 'display section open by default');
+  assert.strictEqual(units.style.display, 'none', 'units section collapsed by default');
+  assert.strictEqual(d.getElementById('secArrowDisplay').textContent, '▲');
+  d.querySelector('[data-sec="units"] .set-sec-head').click();
+  assert.strictEqual(units.style.display, '');
+  assert.strictEqual(d.getElementById('secArrowUnits').textContent, '▲');
+  d.querySelector('[data-sec="display"] .set-sec-head').click();
+  assert.strictEqual(disp.style.display, 'none');
+  assert.strictEqual(d.getElementById('secArrowDisplay').textContent, '▼');
 });
