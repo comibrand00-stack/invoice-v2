@@ -850,7 +850,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261222e';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222f';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
@@ -1629,16 +1629,57 @@
     return backup;
   }
   // Validate a backup file's text; keep only keys this app owns.
+  const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+  function backupFileTooLarge(size){ return Number(size) > MAX_BACKUP_BYTES; }
+  function cleanLine(it){
+    if(!it || typeof it !== 'object') return null;
+    return {
+      name: String(it.name == null ? '' : it.name),
+      unit: String(it.unit == null ? '' : it.unit),
+      qty: String(it.qty == null ? '' : it.qty),
+      price: String(it.price == null ? '' : it.price)
+    };
+  }
+  function cleanInvoice(v){
+    if(!v || typeof v !== 'object') return null;
+    return {
+      id: typeof v.id === 'string' ? v.id : null,
+      no: v.no == null ? '' : String(v.no),
+      date: v.date == null ? '' : String(v.date),
+      customer: v.customer == null ? '' : String(v.customer),
+      paid: (v.paid == null || v.paid === '') ? null : (parseFloat(v.paid) || 0),
+      kind: v.kind === 'credit' ? 'credit' : null,
+      refId: v.refId == null ? null : String(v.refId),
+      items: (Array.isArray(v.items) ? v.items : []).map(cleanLine).filter(Boolean),
+      savedAt: Number(v.savedAt) || 0
+    };
+  }
   function parseBackup(text){
     let b;
     try{ b = JSON.parse(text); }catch(e){ throw new Error('الملف ليس JSON صالحاً'); }
     if(!b || b.app !== 'invoice-app' || !b.data || typeof b.data !== 'object'){
       throw new Error('ليست نسخة احتياطية لهذا البرنامج');
     }
-    const data = {};
-    [SETTINGS_KEY, ZOOM_KEY, ITEMS_KEY, HISTORY_KEY, CUSTOMERS_KEY, DRAFT_KEY].forEach(k => {
-      if(b.data[k] !== undefined && b.data[k] !== null) data[k] = b.data[k];
-    });
+    const src = b.data, data = {};
+    if(src[SETTINGS_KEY] && typeof src[SETTINGS_KEY] === 'object') data[SETTINGS_KEY] = normalizeSettings(src[SETTINGS_KEY]);
+    if(src[ZOOM_KEY] != null) data[ZOOM_KEY] = clampZoom(src[ZOOM_KEY]);
+    if(Array.isArray(src[ITEMS_KEY])){
+      data[ITEMS_KEY] = src[ITEMS_KEY]
+        .filter(x => x && typeof x === 'object' && typeof x.name === 'string' && x.name.trim())
+        .map(x => ({
+          name: x.name.trim(),
+          units: (Array.isArray(x.units) ? x.units : []).filter(u => u && typeof u === 'object')
+            .map(u => ({ unit: String(u.unit == null ? '' : u.unit), price: String(u.price == null ? '' : u.price) }))
+        }));
+    }
+    if(Array.isArray(src[HISTORY_KEY])){
+      data[HISTORY_KEY] = src[HISTORY_KEY].map(cleanInvoice).filter(v => v && v.id);
+    }
+    if(Array.isArray(src[CUSTOMERS_KEY])){
+      data[CUSTOMERS_KEY] = src[CUSTOMERS_KEY]
+        .filter(n => typeof n === 'string' && n.trim()).map(n => n.trim());
+    }
+    if(src[DRAFT_KEY] && typeof src[DRAFT_KEY] === 'object') data[DRAFT_KEY] = cleanInvoice(src[DRAFT_KEY]);
     return { app:b.app, version:b.version || '', exportedAt:b.exportedAt || '', data:data };
   }
   function backupSummary(b){
@@ -1667,6 +1708,7 @@
   function onRestoreFile(input){
     const f = input.files && input.files[0];
     if(!f) return;
+    if(backupFileTooLarge(f.size)){ alert('الملف كبير جداً (الحد 5 ميجابايت)'); input.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       let b;
@@ -1817,7 +1859,8 @@
     return 'inv-' + String(max + 1).padStart(5, '0');
   }
   function renumberInvoices(){
-    const list = loadHistory().slice().sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+    const list = loadHistory().slice().sort((a, b) =>
+      ((a.savedAt || 0) - (b.savedAt || 0)) || String(a.id || '').localeCompare(String(b.id || '')));
     let changed = false, invN = 0, cnN = 0;
     list.forEach(inv => {
       const isCredit = invKind(inv) === 'credit';
@@ -2093,7 +2136,7 @@
   }
   function creditQtyOf(tr){
     const it = creditSource && creditSource.items ? creditSource.items[+tr.dataset.j] : null;
-    const max = (it && parseFloat(it.qty)) || 0;
+    const max = Math.max(0, (it && parseFloat(it.qty)) || 0);
     const q = parseFloat(tr.querySelector('.creditQty').value) || 0;
     return Math.min(Math.max(q, 0), max);
   }

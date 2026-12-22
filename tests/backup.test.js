@@ -116,7 +116,7 @@ test('restoreBackup writes local data, updates caches and pushes to the server',
 
 test('backupSummary reports counts', () => {
   const dom = boot(); const w = dom.window;
-  w.eval("window.__b = parseBackup('{\"app\":\"invoice-app\",\"exportedAt\":\"2026-12-21T05:00:00Z\",\"data\":{\"invoice_history_v1\":[{},{}],\"invoice_items_v1\":[{}],\"invoice_customers_v1\":[\"a\",\"b\",\"c\"]}}')");
+  w.eval("window.__b = parseBackup('{\"app\":\"invoice-app\",\"exportedAt\":\"2026-12-21T05:00:00Z\",\"data\":{\"invoice_history_v1\":[{\"id\":\"i1\"},{\"id\":\"i2\"}],\"invoice_items_v1\":[{\"name\":\"a\"}],\"invoice_customers_v1\":[\"a\",\"b\",\"c\"]}}')");
   const s = w.eval('backupSummary(window.__b)');
   assert.ok(s.includes('فواتير: 2'), s);
   assert.ok(s.includes('أصناف: 1'), s);
