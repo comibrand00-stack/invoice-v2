@@ -387,6 +387,10 @@
   .stepper{ grid-column:1 / -1; display:flex; align-items:center; gap:10px; }
   .stepper span{ min-width:48px; text-align:center; font-weight:bold; }
   .stepper .btn{ width:38px; height:32px; padding:0; }
+  .set-section{ border:1px solid #e3e7ec; border-radius:8px; margin-bottom:12px; overflow:hidden; }
+  .set-sec-head{ display:flex; justify-content:space-between; align-items:center; width:100%; background:#f7f9fc; border:0; padding:10px 12px; font:inherit; font-weight:bold; cursor:pointer; }
+  .set-sec-arrow{ color:#666; font-size:12px; }
+  .set-sec-body{ padding:12px 12px 0; }
   .set-group select{
     grid-column:1 / -1;
     width:100%;
@@ -739,6 +743,11 @@
       <button class="x" onclick="closeSettings()">×</button>
     </div>
     <div class="modal-body">
+      <div class="set-section" data-sec="display">
+        <button type="button" class="set-sec-head" onclick="toggleSettingsSection('display')">
+          <span>إعدادات العرض</span><span class="set-sec-arrow" id="secArrowDisplay">▲</span>
+        </button>
+        <div class="set-sec-body" id="secDisplay">
       <div class="set-group">
         <label for="setFont">الخط</label>
         <select id="setFont"></select>
@@ -775,6 +784,13 @@
           <option value="80">حراري 80مم</option>
         </select>
       </div>
+        </div>
+      </div>
+      <div class="set-section" data-sec="units">
+        <button type="button" class="set-sec-head" onclick="toggleSettingsSection('units')">
+          <span>الوحدات</span><span class="set-sec-arrow" id="secArrowUnits">▼</span>
+        </button>
+        <div class="set-sec-body" id="secUnits" style="display:none">
       <div class="set-group">
         <label for="unitsInput">الوحدات</label>
         <div style="display:flex;gap:6px;grid-column:1 / -1">
@@ -782,6 +798,8 @@
           <button class="btn" type="button" id="unitsAdd">إضافة</button>
         </div>
         <div id="unitsChips" style="grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
+        </div>
       </div>
     </div>
     <div class="modal-actions">
@@ -832,7 +850,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261222d';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222e';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
@@ -1488,8 +1506,21 @@
 
   function openSettings(){
     syncSettingsControls();
-    renderUnitChips();
+    renderSettingsSections();
     document.getElementById('settingsModal').classList.add('open');
+  }
+  const settingsSections = { display:true, units:false };
+  function toggleSettingsSection(k){
+    settingsSections[k] = !settingsSections[k];
+    renderSettingsSections();
+  }
+  function renderSettingsSections(){
+    [['display', 'Display'], ['units', 'Units']].forEach(([k, id]) => {
+      const body = document.getElementById('sec' + id);
+      const arrow = document.getElementById('secArrow' + id);
+      if(body) body.style.display = settingsSections[k] ? '' : 'none';
+      if(arrow) arrow.textContent = settingsSections[k] ? '▲' : '▼';
+    });
   }
   function closeSettings(){
     document.getElementById('settingsModal').classList.remove('open');
