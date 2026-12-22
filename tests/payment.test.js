@@ -25,6 +25,8 @@ test('invoice status derives unknown/unpaid/partial/paid and due', () => {
   assert.strictEqual(w.eval("invStatus({ items:[{qty:'1',price:'10'}] }).label"), 'غير محددة');
   assert.strictEqual(w.eval("invStatus({ paid:0, items:[{qty:'1',price:'10'}] }).label"), 'غير مدفوعة');
   assert.strictEqual(w.eval("invStatus({ paid:5, items:[{qty:'1',price:'10'}] }).label"), 'جزئية');
+  assert.strictEqual(w.eval("invStatus({ paid:5, items:[{qty:'1',price:'10'}] }).symbol"), '◐');
+  assert.strictEqual(w.eval("invStatus({ kind:'credit', items:[] }).symbol"), '↩');
   assert.strictEqual(w.eval("invStatus({ paid:10, items:[{qty:'1',price:'10'}] }).label"), 'مدفوعة');
   assert.strictEqual(w.eval("invDue({ paid:5, items:[{qty:'1',price:'10'}] })"), 5);
   assert.strictEqual(w.eval("invDue({ items:[{qty:'1',price:'10'}] })"), null);
@@ -35,9 +37,13 @@ test('history shows the status and quick pay updates the record', () => {
   const dom = boot(); const w = dom.window, d = w.document;
   w.eval('historyCache = ' + JSON.stringify(HIST) + '; renderHistory();');
   const rows = [...d.querySelectorAll('#historyBody > tr:not(.hist-detail)')];
-  assert.ok(rows[0].textContent.includes('جزئية'));
-  assert.ok(rows[1].textContent.includes('غير محددة'));
-  assert.ok(rows[2].textContent.includes('مدفوعة'));
+  const btnOf = r => r.querySelector('button[data-act="pay"]');
+  assert.strictEqual(btnOf(rows[0]).textContent, '◐');
+  assert.strictEqual(btnOf(rows[0]).title, 'جزئية');
+  assert.strictEqual(btnOf(rows[1]).textContent, '–');
+  assert.strictEqual(btnOf(rows[1]).title, 'غير محددة');
+  assert.strictEqual(btnOf(rows[2]).textContent, '✓');
+  assert.strictEqual(btnOf(rows[2]).title, 'مدفوعة');
   w.eval("window.prompt = () => '100'; window.__up = []; rowUpsert = (t, r) => window.__up.push([t, r]);");
   d.querySelector('button[data-act="pay"][data-i="0"]').click();
   const saved = JSON.parse(w.localStorage.getItem('invoice_history_v1'));
