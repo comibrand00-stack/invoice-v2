@@ -75,15 +75,17 @@ test('statement lists paid and remaining per invoice and totals them', () => {
   assert.strictEqual(d.getElementById('statementPaid').textContent, '50');
 });
 
-test('paid field round-trips through the invoice form', () => {
+test('saving keeps the paid value of the record and new invoices start unspecified', () => {
   const dom = boot(); const w = dom.window, d = w.document;
-  d.getElementById('customer').value = 'عميل';
-  d.getElementById('paid').value = '75';
+  w.eval("historyCache = [{ id:'inv_1', no:'inv-00001', customer:'أحمد', savedAt:1, paid:50, items:[] }]; currentId = 'inv_1'; fillForm(historyCache[0]);");
   w.eval('saveInvoice(true)');
-  const saved = JSON.parse(w.localStorage.getItem('invoice_history_v1'));
-  assert.strictEqual(saved[0].paid, '75');
-  w.eval('fillForm(' + JSON.stringify(saved[0]) + ')');
-  assert.strictEqual(d.getElementById('paid').value, '75');
+  let saved = JSON.parse(w.localStorage.getItem('invoice_history_v1'));
+  assert.strictEqual(saved.find(x => x.id === 'inv_1').paid, 50, 'edit keeps paid');
+  w.eval("currentId = null; document.getElementById('customer').value = 'عميل جديد'; saveInvoice(true);");
+  saved = JSON.parse(w.localStorage.getItem('invoice_history_v1'));
+  const fresh = saved.find(x => x.customer === 'عميل جديد');
+  assert.ok(fresh);
+  assert.ok(fresh.paid === undefined || fresh.paid === null || fresh.paid === '', 'new invoice is unspecified');
 });
 
 test('invoiceRow sends paid as number or null', () => {
