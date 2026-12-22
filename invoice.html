@@ -167,11 +167,6 @@
     border-top:1px solid #333;
     border-left:0;
   }
-  .doc-head .cell.span2{
-    grid-column:1 / 3;
-    border-top:1px solid #333;
-  }
-  .doc-head .cell.paid-cell{ border-top:1px solid #333; }
   .doc-head .lbl{
     flex:0 0 auto;
     min-width:72px;
@@ -459,8 +454,7 @@
     html[data-print="80"] .doc-head{ grid-template-columns:1fr; }
     html[data-print="80"] .doc-head .cell{ border-left:0; border-top:1px solid #333; }
     html[data-print="80"] .doc-head .cell:first-child{ border-top:0; }
-    html[data-print="80"] .doc-head .cell.full,
-    html[data-print="80"] .doc-head .cell.span2{ grid-column:auto; }
+    html[data-print="80"] .doc-head .cell.full{ grid-column:auto; }
     html[data-print="80"] .doc-head .lbl{ min-width:48px; font-size:10px; }
     html[data-print="80"] table{ font-size:8.5px; }
     html[data-print="80"] th, html[data-print="80"] td{ padding:0 1px; height:auto; }
@@ -821,7 +815,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261221f';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222a';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
@@ -1250,8 +1244,7 @@
         '<div class="cell"><span class="lbl">التاريخ</span><input class="plain num" type="text" id="date"></div>' +
         '<div class="cell"><span class="lbl">رقم الفاتورة</span><input class="plain num" type="text" id="invNo" readonly tabindex="-1"></div>' +
         '<div class="cell no-left"><span class="lbl">نوع الفاتورة</span><span class="fixed">عرض سعر</span></div>' +
-        '<div class="cell span2"><span class="lbl">اسم العميل</span><input class="plain" type="text" id="customer"></div>' +
-        '<div class="cell no-left paid-cell"><span class="lbl">المدفوع</span><input class="plain num" type="text" id="paid" inputmode="decimal"></div>';
+        '<div class="cell full"><span class="lbl">اسم العميل</span><input class="plain" type="text" id="customer"></div>';
     } else {
       head.className = 'doc-head page-head';
       head.innerHTML =
@@ -1787,7 +1780,6 @@
       no: document.getElementById('invNo').value.trim(),
       date: document.getElementById('date').value.trim(),
       customer: document.getElementById('customer').value.trim(),
-      paid: ((document.getElementById('paid') || {}).value || '').trim(),
       items: items
     };
   }
@@ -1858,8 +1850,6 @@
     document.getElementById('invNo').value = inv.no || '';
     document.getElementById('date').value = inv.date || '';
     document.getElementById('customer').value = inv.customer || '';
-    const paidEl = document.getElementById('paid');
-    if(paidEl) paidEl.value = (inv.paid == null) ? '' : inv.paid;
     const rows = getBodies().flatMap(body => [...body.rows]);
     rows.forEach((tr, idx) => {
       const it = items[idx];
@@ -2009,10 +1999,6 @@
     historyCache = list;
     writeLS(HISTORY_KEY, list);
     rowUpsert('invoices', invoiceRow(list[i]));
-    if(currentId === id){
-      const el = document.getElementById('paid');
-      if(el) el.value = paid == null ? '' : paid;
-    }
   }
 
   /* ============ Credit note (partial return) ============ */
