@@ -31,17 +31,14 @@ test('settings modal has the three sections with exact control ranges', () => {
   assert.strictEqual(setFont.tagName, 'SELECT');
   const opts = [...setFont.options].map(o => o.value);
   assert.deepStrictEqual(opts, ['Arial','Tahoma','Calibri','Times New Roman','Segoe UI','Georgia']);
-  const expectRange = (id, min, max, step) => {
-    const el = d.getElementById(id);
-    assert.strictEqual(el.type, 'range', id + ' is a range input');
-    assert.strictEqual(el.min, String(min), id + '.min');
-    assert.strictEqual(el.max, String(max), id + '.max');
-    assert.strictEqual(el.step, String(step), id + '.step');
-    assert.ok(d.getElementById(id + 'Val'), id + ' has a value label');
+  const expectStepper = id => {
+    assert.ok(d.getElementById(id + 'Minus'), id + ' minus button');
+    assert.ok(d.getElementById(id + 'Plus'), id + ' plus button');
+    assert.ok(d.getElementById(id + 'Val'), id + ' value label');
   };
-  expectRange('setSize', 12, 20, 0.5);
-  expectRange('setRows', 15, 50, 1);
-  expectRange('setHeight', 20, 40, 1);
+  expectStepper('setSize');
+  expectStepper('setRows');
+  expectStepper('setHeight');
   assert.ok(d.getElementById('resetSettings'), 'reset button exists');
 });
 
@@ -52,11 +49,8 @@ test('openSettings opens the modal with current settings filled in', () => {
   w.eval('openSettings()');
   assert.ok(d.getElementById('settingsModal').classList.contains('open'));
   assert.strictEqual(d.getElementById('setFont').value, 'Tahoma');
-  assert.strictEqual(d.getElementById('setSize').value, '16');
   assert.strictEqual(d.getElementById('setSizeVal').textContent, '16');
-  assert.strictEqual(d.getElementById('setRows').value, '20');
   assert.strictEqual(d.getElementById('setRowsVal').textContent, '20');
-  assert.strictEqual(d.getElementById('setHeight').value, '30');
   assert.strictEqual(d.getElementById('setHeightVal').textContent, '30');
   w.eval('closeSettings()');
   assert.ok(!d.getElementById('settingsModal').classList.contains('open'));

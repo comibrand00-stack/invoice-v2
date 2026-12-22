@@ -60,8 +60,7 @@ test('font/size/height inputs apply live and persist without rebuild', async () 
   const w = dom.window;
   w.eval('window.__rebuilds = 0; const _rb = window.rebuildRows; window.rebuildRows = function(){ window.__rebuilds++; return _rb.apply(this, arguments); };');
   fireInput(dom, 'setFont', 'Georgia');
-  fireInput(dom, 'setSize', 18);
-  fireInput(dom, 'setHeight', 35);
+  w.eval("setSettingValue('tableFont', 18); setSettingValue('rowHeight', 35);");
   const st = w.document.documentElement.style;
   assert.ok(st.getPropertyValue('--app-font').includes('Georgia'));
   assert.strictEqual(st.getPropertyValue('--table-font'), '18px');
@@ -85,7 +84,7 @@ test('rows input rebuilds once, preserving all items in order and totals', async
   assert.strictEqual(before.length, 40, 'seeded 40 rows before rebuild');
   const totalBefore = w.document.querySelector('#pages .sheet:last-child .grand-total').textContent;
 
-  fireInput(dom, 'setRows', 20);
+  w.eval("setSettingValue('rows', 20)");
   await wait(400);
   assert.strictEqual(w.__rebuilds, 1, 'exactly one rebuild after debounce');
   const pages = pageNames(dom);
@@ -107,11 +106,11 @@ test('unchanged rows value does not rebuild; rapid changes lose nothing', async 
   w.eval('window.__seed = ' + JSON.stringify({ no:'inv-00001', date:'01/01/26', customer:'عميل', items }));
   w.eval('fillForm(window.__seed)');
 
-  fireInput(dom, 'setRows', 34); // same as current — must not rebuild
+  w.eval("setSettingValue('rows', 34)"); // same as current — must not rebuild
   await wait(400);
   assert.strictEqual(w.__rebuilds, 0, 'same value → no rebuild');
 
-  for(const v of [40, 15, 50, 25, 20]) fireInput(dom, 'setRows', v); // rapid drag
+  w.eval("[40, 15, 50, 25, 20].forEach(v => setSettingValue('rows', v))"); // rapid changes
   await wait(400);
   assert.strictEqual(w.__rebuilds, 1, 'debounced to a single rebuild');
   const names = flatNames(dom);
@@ -129,8 +128,8 @@ test('reset button restores defaults everywhere and rebuilds', async () => {
   const dom = boot();
   const w = dom.window;
   w.eval('window.__rebuilds = 0; const _rb = window.rebuildRows; window.rebuildRows = function(){ window.__rebuilds++; return _rb.apply(this, arguments); };');
-  w.eval("SETTINGS.font='Georgia'; SETTINGS.tableFont=18; SETTINGS.rows=20; SETTINGS.rowHeight=35; applySettings(); saveSettings();");
-  fireInput(dom, 'setRows', 20);
+  w.eval("SETTINGS.font='Georgia'; SETTINGS.tableFont=18; SETTINGS.rowHeight=35; applySettings(); saveSettings();");
+  w.eval("setSettingValue('rows', 20)");
   await wait(400);
   w.document.getElementById('resetSettings').click();
   await wait(400);

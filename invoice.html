@@ -384,6 +384,9 @@
   .set-group label{ grid-column:1 / -1; font-weight:bold; }
   .unit-chip{ display:inline-flex; align-items:center; gap:4px; background:#eef1f5; border-radius:14px; padding:3px 10px; font-size:13px; }
   .unit-chip button{ border:0; background:none; color:#c00; cursor:pointer; font-size:15px; line-height:1; padding:0; }
+  .stepper{ grid-column:1 / -1; display:flex; align-items:center; gap:10px; }
+  .stepper span{ min-width:48px; text-align:center; font-weight:bold; }
+  .stepper .btn{ width:38px; height:32px; padding:0; }
   .set-group select{
     grid-column:1 / -1;
     width:100%;
@@ -742,18 +745,27 @@
       </div>
       <div class="set-group">
         <label for="setSize">حجم خط الجدول</label>
-        <input type="range" id="setSize" min="12" max="20" step="0.5">
-        <span id="setSizeVal">-</span>
+        <div class="stepper">
+          <button class="btn gray" type="button" id="setSizeMinus" onclick="nudgeSetting('tableFont', -1)">−</button>
+          <span id="setSizeVal">-</span>
+          <button class="btn gray" type="button" id="setSizePlus" onclick="nudgeSetting('tableFont', 1)">+</button>
+        </div>
       </div>
       <div class="set-group">
         <label for="setRows">عدد الصفوف في الصفحة</label>
-        <input type="range" id="setRows" min="15" max="50" step="1">
-        <span id="setRowsVal">-</span>
+        <div class="stepper">
+          <button class="btn gray" type="button" id="setRowsMinus" onclick="nudgeSetting('rows', -1)">−</button>
+          <span id="setRowsVal">-</span>
+          <button class="btn gray" type="button" id="setRowsPlus" onclick="nudgeSetting('rows', 1)">+</button>
+        </div>
       </div>
       <div class="set-group">
         <label for="setHeight">ارتفاع الصف</label>
-        <input type="range" id="setHeight" min="20" max="40" step="1">
-        <span id="setHeightVal">-</span>
+        <div class="stepper">
+          <button class="btn gray" type="button" id="setHeightMinus" onclick="nudgeSetting('rowHeight', -1)">−</button>
+          <span id="setHeightVal">-</span>
+          <button class="btn gray" type="button" id="setHeightPlus" onclick="nudgeSetting('rowHeight', 1)">+</button>
+        </div>
       </div>
       <div class="set-group">
         <label for="setPrint">قالب الطباعة</label>
@@ -820,7 +832,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261222b';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222c';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
@@ -1461,12 +1473,15 @@
 
   function syncSettingsControls(){
     document.getElementById('setFont').value = SETTINGS.font;
-    document.getElementById('setSize').value = SETTINGS.tableFont;
-    document.getElementById('setSizeVal').textContent = SETTINGS.tableFont;
-    document.getElementById('setRows').value = SETTINGS.rows;
-    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
-    document.getElementById('setHeight').value = SETTINGS.rowHeight;
-    document.getElementById('setHeightVal').textContent = SETTINGS.rowHeight;
+    const stepper = (key, id) => {
+      document.getElementById(id + 'Val').textContent = SETTINGS[key];
+      const r = SETTING_STEPS[key];
+      document.getElementById(id + 'Minus').disabled = SETTINGS[key] <= r.min;
+      document.getElementById(id + 'Plus').disabled = SETTINGS[key] >= r.max;
+    };
+    stepper('tableFont', 'setSize');
+    stepper('rows', 'setRows');
+    stepper('rowHeight', 'setHeight');
     document.getElementById('setPrint').value = SETTINGS.printTemplate;
     renderUnitChips();
   }
@@ -1492,9 +1507,36 @@
     });
   }
   bindSettingsInput('setFont', 'font', v => FONT_OPTIONS.includes(v) ? v : SETTINGS_DEFAULTS.font);
-  bindSettingsInput('setSize', 'tableFont', v => clampNum(v, 12, 20, SETTINGS_DEFAULTS.tableFont));
-  bindSettingsInput('setHeight', 'rowHeight', v => Math.round(clampNum(v, 20, 40, SETTINGS_DEFAULTS.rowHeight)));
   bindSettingsInput('setPrint', 'printTemplate', v => PRINT_TEMPLATES.includes(v) ? v : SETTINGS_DEFAULTS.printTemplate);
+
+  const SETTING_STEPS = {
+    tableFont: { min:12, max:20, step:0.5 },
+    rows:      { min:15, max:50, step:1 },
+    rowHeight: { min:20, max:40, step:1 }
+  };
+  function setSettingValue(key, v){
+    const r = SETTING_STEPS[key];
+    const n = parseFloat(v);
+    if(!isFinite(n)) return;
+    const next = Math.round(Math.min(r.max, Math.max(r.min, n)) * 10) / 10;
+    if(next === SETTINGS[key]) return;
+    SETTINGS[key] = next;
+    applySettings();
+    saveSettings();
+    syncSettingsControls();
+    if(key === 'rows') scheduleRowsRebuild();
+  }
+  function nudgeSetting(key, dir){
+    setSettingValue(key, SETTINGS[key] + dir * SETTING_STEPS[key].step);
+  }
+  function scheduleRowsRebuild(){
+    if(SETTINGS.rows === lastRebuiltRows) return;
+    clearTimeout(rowsRebuildTimer);
+    rowsRebuildTimer = setTimeout(() => {
+      if(SETTINGS.rows === lastRebuiltRows) return;
+      rebuildRows();
+    }, 250);
+  }
 
   function renderUnitChips(){
     const c = document.getElementById('unitsChips');
@@ -1609,19 +1651,6 @@
     reader.readAsText(f);
     input.value = '';
   }
-
-  document.getElementById('setRows').addEventListener('input', e => {
-    SETTINGS.rows = Math.round(clampNum(e.target.value, 15, 50, SETTINGS_DEFAULTS.rows));
-    document.getElementById('setRowsVal').textContent = SETTINGS.rows;
-    applySettings();
-    saveSettings();
-    if(SETTINGS.rows === lastRebuiltRows) return;
-    clearTimeout(rowsRebuildTimer);
-    rowsRebuildTimer = setTimeout(() => {
-      if(SETTINGS.rows === lastRebuiltRows) return;
-      rebuildRows();
-    }, 250);
-  });
 
   document.getElementById('resetSettings').addEventListener('click', () => {
     SETTINGS = normalizeSettings(SETTINGS_DEFAULTS);
