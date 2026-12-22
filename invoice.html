@@ -420,6 +420,11 @@
   .hist-items th,.hist-items td{ border-bottom:1px solid #e3e7ec; padding:5px 8px; text-align:center; }
   .hist-items td:first-child{ text-align:right; font-weight:bold; }
   .hist-empty{ text-align:center; color:#888; font-size:13px; padding:6px 0; }
+  .btn.st-paid{ color:#1a7f37; }
+  .btn.st-partial{ color:#b8860b; }
+  .btn.st-unpaid{ color:#c00; }
+  .btn.st-unknown{ color:#999; }
+  .btn.st-credit{ color:#0d6efd; }
 
   #printArea{ display:none; }
   #printArea h2{ text-align:center; font-size:21px; margin:0 0 14px; }
@@ -815,7 +820,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const APP_VERSION = 'x20261222a';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
+  const APP_VERSION = 'x20261222b';   // keep index.html's ?v= in sync (tests/version.test.js enforces it)
   document.getElementById('ver').textContent = APP_VERSION;
   const SETTINGS_KEY = 'invoice_settings_v1';
   const SETTINGS_DEFAULTS = { font:'Arial', tableFont:14.5, rows:34, rowHeight:25, units:[], printTemplate:'a4' };
@@ -1729,13 +1734,13 @@
     return isFinite(n) ? n : null;
   }
   function invStatus(inv){
-    if(invKind(inv) === 'credit') return { key:'credit', label:'مرتجع' };
+    if(invKind(inv) === 'credit') return { key:'credit', label:'مرتجع', symbol:'↩' };
     const paid = invPaid(inv);
-    if(paid === null) return { key:'unknown', label:'غير محددة' };
+    if(paid === null) return { key:'unknown', label:'غير محددة', symbol:'–' };
     const t = invoiceTotal(inv);
-    if(paid <= 0) return { key:'unpaid', label:'غير مدفوعة' };
-    if(paid < t) return { key:'partial', label:'جزئية' };
-    return { key:'paid', label:'مدفوعة' };
+    if(paid <= 0) return { key:'unpaid', label:'غير مدفوعة', symbol:'✗' };
+    if(paid < t) return { key:'partial', label:'جزئية', symbol:'◐' };
+    return { key:'paid', label:'مدفوعة', symbol:'✓' };
   }
   function invDue(inv){
     const paid = invPaid(inv) || 0;
@@ -1930,8 +1935,8 @@
         '<td class="num" style="text-align:center">' + fmt(invoiceTotal(inv)) + '</td>' +
         '<td style="text-align:center">' +
           (invStatus(inv).key === 'credit'
-            ? '<button class="btn icon gray" disabled title="إشعار دائن">مرتجع</button>'
-            : '<button class="btn icon gray st-' + invStatus(inv).key + '" data-act="pay" data-i="' + i + '" title="تحديد المدفوع">' + invStatus(inv).label + '</button>') +
+            ? '<button class="btn icon gray st-credit" disabled title="إشعار دائن">↩</button>'
+            : '<button class="btn icon gray st-' + invStatus(inv).key + '" data-act="pay" data-i="' + i + '" title="' + invStatus(inv).label + '">' + invStatus(inv).symbol + '</button>') +
         '</td>' +
         '<td class="num" style="text-align:center;color:#666;font-size:13px">' + when + '</td>' +
         '<td style="white-space:nowrap;text-align:center">' +
